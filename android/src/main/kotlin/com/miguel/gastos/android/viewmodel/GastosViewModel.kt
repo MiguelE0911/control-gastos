@@ -1,5 +1,6 @@
 package com.miguel.gastos.android.viewmodel
 
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,7 +9,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miguel.gastos.android.ui.Fechas
 import com.miguel.gastos.data.GastoRepository
 import com.miguel.gastos.model.Gasto
+import com.miguel.gastos.respaldo.FormatoRespaldo
+import com.miguel.gastos.respaldo.FormatoRespaldoException
+import com.miguel.gastos.respaldo.RespaldoService
+import com.miguel.gastos.service.FiltroGastos
 import com.miguel.gastos.service.GastoTipo
+import com.miguel.gastos.service.PeriodoFiltro
 import com.miguel.gastos.service.ReporteCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,14 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** Filtros de período predefinidos (reutilizan la lógica de `ReporteCalculator`). */
-enum class PeriodoFiltro(val etiqueta: String) {
-    TODO("Todo"),
-    ESTE_MES("Este mes"),
-    MES_ANTERIOR("Mes anterior"),
-    ESTE_ANIO("Este año"),
-}
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 data class GastosUiState(
     val cargando: Boolean = true,
@@ -37,6 +38,8 @@ data class GastosUiState(
     val totalFijo: Double = 0.0,
     val totalVariable: Double = 0.0,
     val totalOcio: Double = 0.0,
+    /** Mensaje puntual para mostrar en un Snackbar (resultado de exportar/importar). */
+    val mensaje: String? = null,
 ) {
     val hayFiltros: Boolean
         get() = tipo != null || periodo != PeriodoFiltro.TODO || busqueda.isNotBlank()
@@ -52,6 +55,8 @@ data class GastosUiState(
 class GastosViewModel(private val repository: GastoRepository) : ViewModel() {
 
     private val reporte = ReporteCalculator()
+    private val filtro = FiltroGastos(reporte)
+    private val respaldo = RespaldoService()
     private var todos: List<Gasto> = emptyList()
 
     private val _state = MutableStateFlow(GastosUiState())
@@ -86,6 +91,50 @@ class GastosViewModel(private val repository: GastoRepository) : ViewModel() {
         }
     }
 
+    /** Escribe todos los gastos en el formato indicado (UTF-8) en el destino elegido por el usuario. */
+    fun exportar(formato: FormatoRespaldo, abrirSalida: () -> OutputStream?) {
+        viewModelScope.launch {
+            val mensaje = try {
+                val total = withContext(Dispatchers.IO) {
+                    val gastos = repository.listarTodos()
+                    val salida = abrirSalida() ?: throw IOException("No se pudo abrir el archivo de destino.")
+                    salida.bufferedWriter(Charsets.UTF_8).use { it.write(respaldo.exportar(gastos, formato)) }
+                    gastos.size
+                }
+                "Exportados $total gasto(s) a ${formato.name}."
+            } catch (e: IOException) {
+                "Error al exportar: ${e.message}"
+            }
+            _state.update { it.copy(mensaje = mensaje) }
+        }
+    }
+
+    /** Lee un respaldo JSON/CSV (formato autodetectado) e importa los gastos que no existan. */
+    fun importar(abrirEntrada: () -> InputStream?) {
+        viewModelScope.launch {
+            val mensaje = try {
+                val resultado = withContext(Dispatchers.IO) {
+                    val entrada = abrirEntrada() ?: throw IOException("No se pudo abrir el archivo.")
+                    val texto = entrada.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    repository.importar(respaldo.importar(texto))
+                }
+                "Importados ${resultado.importados} gasto(s); ${resultado.omitidos} duplicado(s) omitido(s)."
+            } catch (e: FormatoRespaldoException) {
+                "Archivo no válido. ${e.message}"
+            } catch (e: IOException) {
+                "Error al importar: ${e.message}"
+            } catch (e: SQLException) {
+                "Error al guardar los gastos importados: ${e.message}"
+            }
+            _state.update { it.copy(mensaje = mensaje) }
+            recargar()
+        }
+    }
+
+    fun consumirMensaje() {
+        _state.update { it.copy(mensaje = null) }
+    }
+
     fun setTipo(tipo: GastoTipo?) {
         _state.update { it.copy(tipo = tipo) }
         recalcular()
@@ -108,15 +157,7 @@ class GastosViewModel(private val repository: GastoRepository) : ViewModel() {
 
     private fun recalcular(cargando: Boolean = _state.value.cargando) {
         val filtros = _state.value
-
-        var lista = todos
-        Fechas.rango(filtros.periodo)?.let { (desde, hasta) ->
-            lista = reporte.filtrarPorPeriodo(lista, desde, hasta)
-        }
-        filtros.tipo?.let { tipo -> lista = lista.filter { it.tipoGasto == tipo.name } }
-        if (filtros.busqueda.isNotBlank()) {
-            lista = lista.filter { it.descripcion.contains(filtros.busqueda, ignoreCase = true) }
-        }
+        val lista = filtro.filtrar(todos, filtros.tipo, filtros.periodo, filtros.busqueda, Fechas.hoy())
 
         _state.update {
             it.copy(

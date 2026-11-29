@@ -2,6 +2,7 @@ package com.miguel.gastos.data
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.miguel.gastos.config.ConfiguracionApp
 import com.miguel.gastos.db.GastosDatabase
 import java.io.File
 import java.sql.DriverManager
@@ -10,11 +11,11 @@ import java.time.ZoneId
 
 /**
  * Factory para el driver de SQLite (JVM).
- * Mantiene compatibilidad con el archivo DB existente en ~/.control-gastos/control_gastos.db.
+ * La ruta del archivo la resuelve [ConfiguracionApp] (por defecto
+ * `~/.control-gastos/control_gastos.db`, compatible con la BD existente).
  */
 object DriverFactory {
 
-    private const val DB_NAME = "control_gastos.db"
     private const val TABLA_GASTOS = "gastos"
 
     /** Formato esperado por el dominio compartido: ISO-8601 (YYYY-MM-DD). */
@@ -48,10 +49,12 @@ object DriverFactory {
         driverActual = null
     }
 
-    private fun rutaBaseDatos(): File {
-        val dir = File(System.getProperty("user.home"), ".control-gastos")
-        if (!dir.exists()) dir.mkdirs()
-        return File(dir, DB_NAME)
+    /** Ruta del archivo de BD en uso (o la que se usará al abrirla). */
+    @JvmStatic
+    fun rutaBaseDatos(): File {
+        val archivo = ConfiguracionApp.rutaBaseDatos().absoluteFile
+        archivo.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        return archivo
     }
 
     private fun tablaExiste(archivo: File): Boolean {

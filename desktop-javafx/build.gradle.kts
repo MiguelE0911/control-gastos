@@ -31,3 +31,9 @@ dependencies {
     }
     implementation(libs.openpdf)
 }
+
+// Permite probar con otra BD sin tocar la configuración:
+//   ./gradlew :desktop-javafx:run -Dgastos.db.ruta=/ruta/a/carpeta_o_archivo.db
+tasks.named<JavaExec>("run") {
+    System.getProperty("gastos.db.ruta")?.let { systemProperty("gastos.db.ruta", it) }
+}

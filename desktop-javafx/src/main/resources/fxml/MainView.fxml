@@ -14,20 +14,32 @@
     <!-- BARRA SUPERIOR -->
     <top>
         <HBox styleClass="top-bar" alignment="CENTER_LEFT" spacing="12">
-            <Label text="💰 Control de Gastos"
-                   style="-fx-text-fill: #cdd6f4; -fx-font-size: 18px; -fx-font-weight: bold;"/>
+            <VBox minWidth="0">
+                <Label text="💰 Control de Gastos" minWidth="-Infinity"
+                       style="-fx-text-fill: #cdd6f4; -fx-font-size: 18px; -fx-font-weight: bold;"/>
+                <!-- Ruta de la BD activa: se recorta por la izquierda para ver el nombre del archivo -->
+                <Label fx:id="lblRutaDb" styleClass="ruta-db" maxWidth="240" textOverrun="LEADING_ELLIPSIS"/>
+            </VBox>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="+ Nuevo Gasto"
+            <Button text="+ Nuevo Gasto" minWidth="-Infinity"
                     styleClass="btn-primary"
                     onAction="#abrirFormularioNuevo"/>
-            <Button text="🗑 Eliminar"
+            <Button text="🗑 Eliminar" minWidth="-Infinity"
                     styleClass="btn-danger"
                     onAction="#eliminarGasto"/>
-            <Button text="📄 Reportes"
+            <Button text="📄 Reportes" minWidth="-Infinity"
                     style="-fx-background-color: #a6e3a1; -fx-text-fill: #1e1e2e;
                -fx-font-weight: bold; -fx-background-radius: 8px;
                -fx-padding: 8px 20px; -fx-cursor: hand;"
                     onAction="#abrirReportes"/>
+            <MenuButton text="💾 Respaldo" minWidth="-Infinity" styleClass="btn-respaldo">
+                <items>
+                    <MenuItem text="Exportar JSON…" onAction="#exportarJson"/>
+                    <MenuItem text="Exportar CSV…" onAction="#exportarCsv"/>
+                    <SeparatorMenuItem/>
+                    <MenuItem text="Importar JSON/CSV…" onAction="#importarRespaldo"/>
+                </items>
+            </MenuButton>
         </HBox>
     </top>
 

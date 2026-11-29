@@ -9,9 +9,12 @@ import com.miguel.gastos.model.GastoVariable
 import com.miguel.gastos.db.Gastos
 import kotlinx.datetime.LocalDate
 
+/** Resultado de [GastoRepository.importar]. */
+data class ResultadoImportacion(val importados: Int, val omitidos: Int)
+
 /**
  * Repositorio multiplataforma de gastos.
- * API síncrona (JVM-first). En una fase posterior se añadirá wrapper suspend.
+ * API síncrona (JVM-first): en Android se invoca desde `Dispatchers.IO`.
  */
 class GastoRepository(driver: SqlDriver) {
 
@@ -72,19 +75,45 @@ class GastoRepository(driver: SqlDriver) {
         queries.eliminar(id.toLong())
     }
 
-    fun cerrar() {
-        // El driver es el encargado de cerrar la conexión
-        try {
-            // JdbcSqliteDriver cierra la conexión
-        } finally {
-            // No se accede directamente a close en interfaz genérica; delegamos
-            // via reflexión no necesaria: driver implementa Closeable en JVM? No.
-            // Pero para JdbcSqliteDriver es SqlDriver que implementa AutoCloseable en práctica.
-            // En este contexto de uso JVM, usamos DriverFactory que guarda el driver.
-            // Simplificamos: el cierre se hará desde factory con el mismo driver.
+    /**
+     * Inserta en una sola transacción los gastos de un respaldo, omitiendo los que ya existen.
+     *
+     * Dos gastos se consideran iguales si coinciden tipo, descripción, monto, fecha y detalle.
+     * La comparación cuenta repeticiones: si el archivo trae 2 gastos idénticos y la BD ya
+     * tiene 1, se inserta solo 1. Así reimportar el mismo archivo es idempotente sin perder
+     * gastos legítimamente repetidos (p. ej. dos cafés iguales el mismo día).
+     */
+    fun importar(gastos: List<Gasto>): ResultadoImportacion {
+        var importados = 0
+        database.transaction {
+            val existentes = mutableMapOf<List<Any>, Int>()
+            for (g in listarTodos()) {
+                val clave = g.claveContenido()
+                existentes[clave] = (existentes[clave] ?: 0) + 1
+            }
+            for (g in gastos) {
+                val clave = g.claveContenido()
+                val pendientes = existentes[clave] ?: 0
+                if (pendientes > 0) {
+                    existentes[clave] = pendientes - 1
+                } else {
+                    insertar(g)
+                    importados++
+                }
+            }
         }
+        return ResultadoImportacion(importados = importados, omitidos = gastos.size - importados)
     }
+
+    /**
+     * No-op: el ciclo de vida del `SqlDriver` lo gestiona quien lo crea
+     * (`DriverFactory` en escritorio, la `Application` en Android).
+     */
+    fun cerrar() = Unit
 }
+
+/** Clave de contenido (sin `id`) usada para detectar duplicados al importar. */
+private fun Gasto.claveContenido(): List<Any> = listOf(tipoGasto, descripcion, monto, fecha, detalle)
 
 private fun Gastos.toDomain(): Gasto {
     val fechaLocal = LocalDate.parse(fecha)

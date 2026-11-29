@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.android.kmp.library)
 }
@@ -12,8 +13,8 @@ kotlin {
     // Target JVM: Desktop (JavaFX).
     jvm()
 
-    // Target Android: biblioteca KMP (sin app todavía).
-    // iOS queda suspendido hasta contar con macOS.
+    // Target Android: biblioteca KMP consumida por :android.
+    // iOS fuera de alcance por decisión del proyecto.
     android {
         namespace = "com.miguel.gastos.shared"
         compileSdk = libs.versions.androidCompileSdk.get().toInt()
@@ -22,6 +23,9 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
+
+        // Ejecuta también los tests de commonTest en la JVM local contra el target Android.
+        withHostTest {}
     }
 
     sourceSets {
@@ -29,6 +33,10 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
             implementation(libs.sqldelight.runtime)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
             implementation(libs.sqldelight.sqlite.driver)

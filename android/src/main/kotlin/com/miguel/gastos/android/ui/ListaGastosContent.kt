@@ -33,9 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.miguel.gastos.android.viewmodel.GastosUiState
-import com.miguel.gastos.android.viewmodel.PeriodoFiltro
 import com.miguel.gastos.model.Gasto
 import com.miguel.gastos.service.GastoTipo
+import com.miguel.gastos.service.PeriodoFiltro
 
 @Composable
 fun ListaGastosContent(

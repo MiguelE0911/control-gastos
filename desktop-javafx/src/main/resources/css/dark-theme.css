@@ -180,3 +180,26 @@
 .scroll-pane > .viewport {
     -fx-background-color: #1e1e2e;
 }
+
+/* ===== Respaldo (exportar/importar) ===== */
+.btn-respaldo {
+    -fx-background-color: #cba6f7;
+    -fx-text-fill: #1e1e2e;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8px;
+    -fx-padding: 4px 12px;
+    -fx-cursor: hand;
+}
+.btn-respaldo:hover {
+    -fx-background-color: #dcc4fa;
+}
+.btn-respaldo > .label {
+    -fx-text-fill: #1e1e2e;
+}
+.btn-respaldo > .arrow-button > .arrow {
+    -fx-background-color: #1e1e2e;
+}
+.ruta-db {
+    -fx-text-fill: #6c7086;
+    -fx-font-size: 11px;
+}

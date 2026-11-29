@@ -49,7 +49,5 @@ dependencies {
 
     debugImplementation(libs.compose.ui.tooling)
 
-    // Pruebas unitarias (JVM) de la capa de datos compartida.
-    testImplementation(libs.junit)
-    testImplementation(libs.sqldelight.sqlite.driver)
+    // Las pruebas de la capa compartida viven en :shared (commonTest/jvmTest).
 }

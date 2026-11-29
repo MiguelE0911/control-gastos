@@ -3,6 +3,7 @@ package com.miguel.gastos.data
 import android.content.Context
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import com.miguel.gastos.config.Config
 import com.miguel.gastos.db.GastosDatabase
 
 /**
@@ -13,12 +14,10 @@ import com.miguel.gastos.db.GastosDatabase
  */
 object AndroidDriverFactory {
 
-    private const val DB_NAME = "control_gastos.db"
-
     fun createDriver(context: Context): SqlDriver =
         AndroidSqliteDriver(
             schema = GastosDatabase.Schema,
             context = context.applicationContext,
-            name = DB_NAME,
+            name = Config.DB_NAME,
         )
 }

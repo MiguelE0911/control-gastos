@@ -1,8 +1,13 @@
 package com.miguel.gastos.controller;
 
+import com.miguel.gastos.data.DriverFactory;
 import com.miguel.gastos.data.GastoRepository;
 import com.miguel.gastos.data.GastoRepositoryFactory;
+import com.miguel.gastos.data.ResultadoImportacion;
 import com.miguel.gastos.model.*;
+import com.miguel.gastos.respaldo.FormatoRespaldo;
+import com.miguel.gastos.respaldo.FormatoRespaldoException;
+import com.miguel.gastos.respaldo.RespaldoService;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -13,9 +18,14 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalDate;
 import java.net.URL;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -33,14 +43,19 @@ public class MainController implements Initializable {
     @FXML private TableColumn<Gasto, Double> colMonto;
     @FXML private TableColumn<Gasto, String> colFecha;
     @FXML private TableColumn<Gasto, String> colDetalle;
+    @FXML private Label lblRutaDb;
 
     private final GastoRepository repository = GastoRepositoryFactory.get();
+    private final RespaldoService respaldoService = new RespaldoService();
     private ObservableList<Gasto> listaGastos;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         configurarColumnas();
         cargarGastos();
+        String rutaDb = DriverFactory.rutaBaseDatos().getAbsolutePath();
+        lblRutaDb.setText("BD: " + rutaDb);
+        lblRutaDb.setTooltip(new Tooltip(rutaDb));
         tablaGastos.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
                 Gasto seleccionado = tablaGastos.getSelectionModel().getSelectedItem();
@@ -218,5 +233,81 @@ public class MainController implements Initializable {
         } catch (IOException e) {
             e.printStackTrace();
         }
+    }
+
+    // ===================== Respaldo (exportar/importar) =====================
+
+    @FXML
+    private void exportarJson() {
+        exportar(FormatoRespaldo.JSON);
+    }
+
+    @FXML
+    private void exportarCsv() {
+        exportar(FormatoRespaldo.CSV);
+    }
+
+    private void exportar(FormatoRespaldo formato) {
+        String ext = formato.getExtension();
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Exportar gastos (" + formato.name() + ")");
+        chooser.setInitialFileName("gastos_" + LocalDate.now() + "." + ext);
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter(formato.name(), "*." + ext));
+
+        File archivo = chooser.showSaveDialog(ventana());
+        if (archivo == null) return;
+
+        try {
+            List<Gasto> gastos = repository.listarTodos();
+            Files.writeString(archivo.toPath(),
+                    respaldoService.exportar(gastos, formato), StandardCharsets.UTF_8);
+            mostrarInfo("Exportados " + gastos.size() + " gasto(s) a:\n" + archivo.getAbsolutePath());
+        } catch (IOException e) {
+            mostrarError("No se pudo exportar: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void importarRespaldo() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Importar gastos");
+        chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Respaldo (JSON, CSV)", "*.json", "*.csv"),
+                new FileChooser.ExtensionFilter("Todos los archivos", "*.*"));
+
+        File archivo = chooser.showOpenDialog(ventana());
+        if (archivo == null) return;
+
+        try {
+            String texto = Files.readString(archivo.toPath(), StandardCharsets.UTF_8);
+            List<Gasto> gastos = respaldoService.importar(texto);
+            ResultadoImportacion resultado = repository.importar(gastos);
+            cargarGastos();
+            mostrarInfo("Importados " + resultado.getImportados() + " gasto(s).\n"
+                    + resultado.getOmitidos() + " duplicado(s) omitido(s).");
+        } catch (FormatoRespaldoException e) {
+            mostrarError("El archivo no es un respaldo válido.\n" + e.getMessage());
+        } catch (IOException e) {
+            mostrarError("No se pudo leer el archivo: " + e.getMessage());
+        } catch (RuntimeException e) {
+            mostrarError("Error al importar: " + e.getMessage());
+        }
+    }
+
+    private Stage ventana() {
+        return (Stage) tablaGastos.getScene().getWindow();
+    }
+
+    private void mostrarInfo(String mensaje) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, mensaje, ButtonType.OK);
+        alert.setHeaderText(null);
+        alert.showAndWait();
+    }
+
+    private void mostrarError(String mensaje) {
+        Alert alert = new Alert(Alert.AlertType.ERROR, mensaje, ButtonType.OK);
+        alert.setHeaderText(null);
+        alert.showAndWait();
     }
 }
