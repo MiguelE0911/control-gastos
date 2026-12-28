@@ -1,12 +1,10 @@
 package com.miguel.gastos.config
 
-/**
- * Constantes de configuración comunes a todas las plataformas.
- *
- * La configuración específica de escritorio (ruta de la BD, archivo `config.properties`)
- * vive en `jvmMain` (`ConfiguracionApp`); Android no necesita configuración externa.
- */
+/** Constantes de configuración comunes a todas las plataformas. */
 object Config {
-    /** Nombre del archivo SQLite (igual en escritorio y Android). */
-    const val DB_NAME = "control_gastos.db"
+    /** Nombre del archivo SQLite. */
+    const val DB_NAME = "finanzas.db"
+
+    /** Moneda usada mientras el usuario no configure otra. */
+    const val MONEDA_POR_DEFECTO = "USD"
 }

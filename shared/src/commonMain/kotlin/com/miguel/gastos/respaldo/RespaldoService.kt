@@ -1,227 +1,253 @@
 package com.miguel.gastos.respaldo
 
-import com.miguel.gastos.model.Gasto
+import com.miguel.gastos.data.aModelo
+import com.miguel.gastos.data.aTextoCompleto
+import com.miguel.gastos.data.insertarFila
+import com.miguel.gastos.db.GastosDatabase
+import com.miguel.gastos.model.Categoria
+import com.miguel.gastos.model.Comportamiento
+import com.miguel.gastos.model.Cuenta
+import com.miguel.gastos.model.GrupoCuenta
+import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.TipoCategoria
+import com.miguel.gastos.model.TipoMovimiento
+import com.miguel.gastos.service.ValidadorMovimiento
+import com.miguel.gastos.util.Dinero
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlin.math.abs
-import kotlin.math.roundToLong
+
+/** Respaldo validado y listo para restaurar. */
+class RespaldoLeido internal constructor(
+    internal val grupos: List<GrupoCuenta>,
+    internal val cuentas: List<Cuenta>,
+    internal val categorias: List<Categoria>,
+    internal val movimientos: List<Movimiento>,
+    internal val configuracion: Map<String, String>,
+) {
+    val numeroCuentas: Int get() = cuentas.size
+    val numeroMovimientos: Int get() = movimientos.size
+}
 
 /**
- * Exportación/importación de gastos en JSON o CSV (respaldo y sincronización manual).
- *
- * - **JSON**: `{"version": 1, "gastos": [ {...}, ... ]}`.
- * - **CSV** (RFC 4180, UTF-8, separador `,`): cabecera
- *   `tipo,descripcion,monto,fecha,dia_pago,subcategoria,es_recurrente`; fecha ISO-8601,
- *   monto con punto decimal y `es_recurrente` como 0/1.
- *
- * La importación es todo-o-nada: si un registro es inválido se lanza
- * [FormatoRespaldoException] indicando la línea (CSV) o el registro (JSON).
+ * Exporta todos los datos a JSON y los restaura. Restaurar reemplaza todo el contenido, y es todo o nada.
+ * El CSV es solo de salida, para hojas de cálculo.
  */
-class RespaldoService {
+class RespaldoService(private val db: GastosDatabase) {
 
     private val json = Json {
         prettyPrint = true
-        encodeDefaults = true
         explicitNulls = false
         ignoreUnknownKeys = true
     }
 
     // ---------------------------------------------------------------- Exportar
 
-    fun exportar(gastos: List<Gasto>, formato: FormatoRespaldo): String = when (formato) {
-        FormatoRespaldo.JSON -> exportarJson(gastos)
-        FormatoRespaldo.CSV -> exportarCsv(gastos)
-    }
-
-    fun exportarJson(gastos: List<Gasto>): String =
-        json.encodeToString(Respaldo.serializer(), Respaldo(gastos = gastos.map { it.aRespaldo() }))
-
-    fun exportarCsv(gastos: List<Gasto>): String = buildString {
-        append(COLUMNAS.joinToString(SEPARADOR.toString())).append('\n')
-        for (g in gastos.map { it.aRespaldo() }) {
-            val campos = listOf(
-                g.tipo,
-                g.descripcion,
-                formatearMonto(g.monto),
-                g.fecha,
-                g.diaPago?.toString().orEmpty(),
-                g.subcategoria.orEmpty(),
-                g.esRecurrente?.let { if (it) "1" else "0" }.orEmpty(),
-            )
-            append(campos.joinToString(SEPARADOR.toString()) { escaparCsv(it) }).append('\n')
-        }
-    }
-
-    // ---------------------------------------------------------------- Importar
-
-    /** Detecta el formato por el contenido: `{` o `[` inicial → JSON; si no, CSV. */
-    fun detectarFormato(texto: String): FormatoRespaldo {
-        val primero = texto.removePrefix(BOM).firstOrNull { !it.isWhitespace() }
-        return if (primero == '{' || primero == '[') FormatoRespaldo.JSON else FormatoRespaldo.CSV
-    }
-
-    /** Lee un respaldo (JSON o CSV, autodetectado) y devuelve los gastos sin `id`. */
-    @Throws(FormatoRespaldoException::class)
-    fun importar(texto: String): List<Gasto> {
-        val contenido = texto.removePrefix(BOM)
-        if (contenido.isBlank()) throw FormatoRespaldoException("El archivo está vacío.")
-        return when (detectarFormato(contenido)) {
-            FormatoRespaldo.JSON -> importarJson(contenido)
-            FormatoRespaldo.CSV -> importarCsv(contenido)
-        }
-    }
-
-    @Throws(FormatoRespaldoException::class)
-    fun importarJson(texto: String): List<Gasto> {
-        val respaldo = try {
-            json.decodeFromString(Respaldo.serializer(), texto.removePrefix(BOM))
-        } catch (e: SerializationException) {
-            throw FormatoRespaldoException("JSON inválido: ${e.message}", e)
-        } catch (e: IllegalArgumentException) {
-            throw FormatoRespaldoException("JSON inválido: ${e.message}", e)
-        }
-        if (respaldo.version > Respaldo.VERSION_ACTUAL) {
-            throw FormatoRespaldoException(
-                "Versión de respaldo no soportada (${respaldo.version}); máximo ${Respaldo.VERSION_ACTUAL}."
+    fun exportarJson(): String {
+        // Una sola transacción para que todas las tablas correspondan al mismo momento.
+        val respaldo = db.transactionWithResult {
+            Respaldo(
+                version = Respaldo.VERSION_ACTUAL,
+                grupos = grupos().map { GrupoRespaldo(it.id, it.nombre, it.orden, it.archivado) },
+                cuentas = cuentas().map {
+                    CuentaRespaldo(
+                        it.id, it.grupoId, it.nombre, it.comportamiento.name, it.saldoInicialCentavos, it.moneda,
+                        it.incluirEnTotal, it.diaCorte, it.diaPago, it.nota, it.orden, it.archivada,
+                    )
+                },
+                categorias = categorias().map {
+                    CategoriaRespaldo(it.id, it.tipo.name, it.nombre, it.emoji, it.padreId, it.orden, it.archivada)
+                },
+                movimientos = movimientos().map {
+                    MovimientoRespaldo(
+                        it.id, it.tipo.name, it.fecha.toString(), it.hora?.aTextoCompleto(), it.montoCentavos,
+                        it.cuentaId, it.cuentaDestinoId, it.categoriaId, it.nota, it.descripcion, it.etiqueta,
+                    )
+                },
+                configuracion = db.configuracionQueries.listar().executeAsList().associate { it.clave to it.valor },
             )
         }
-        return respaldo.gastos.mapIndexed { i, g -> g.aDominio("Registro ${i + 1}") }
+        return json.encodeToString(Respaldo.serializer(), respaldo)
     }
 
-    @Throws(FormatoRespaldoException::class)
-    fun importarCsv(texto: String): List<Gasto> {
-        val registros = parsearCsv(texto.removePrefix(BOM))
-        if (registros.isEmpty()) throw FormatoRespaldoException("El archivo está vacío.")
-
-        val (lineaCabecera, cabecera) = registros.first()
-        val indices = cabecera.map { it.trim().lowercase() }.withIndex().associate { it.value to it.index }
-        for (col in COLUMNAS_OBLIGATORIAS) {
-            if (col !in indices) {
-                throw FormatoRespaldoException("Línea $lineaCabecera: falta la columna '$col' en la cabecera.")
+    /** Movimientos en CSV (RFC 4180, UTF-8, separador `,` y punto decimal). */
+    fun exportarCsv(): String = db.transactionWithResult {
+        val cuentas = cuentas().associateBy { it.id }
+        val categorias = categorias().associateBy { it.id }
+        buildString {
+            append(COLUMNAS_CSV).append('\n')
+            for (m in movimientos()) {
+                val cuenta = cuentas.getValue(m.cuentaId)
+                val categoria = m.categoriaId?.let(categorias::getValue)
+                val padre = categoria?.padreId?.let(categorias::getValue)
+                listOf(
+                    m.fecha.toString(),
+                    m.hora?.aTextoCompleto(),
+                    m.tipo.name,
+                    cuenta.nombre,
+                    m.cuentaDestinoId?.let { cuentas.getValue(it).nombre },
+                    (padre ?: categoria)?.nombre,
+                    categoria?.nombre?.takeIf { padre != null },
+                    Dinero.aTexto(m.montoCentavos),
+                    cuenta.moneda,
+                    m.nota,
+                    m.descripcion,
+                    m.etiqueta,
+                ).joinTo(this, ",") { escaparCsv(it.orEmpty()) }
+                append('\n')
             }
         }
+    }
 
-        return registros.drop(1).map { (linea, campos) ->
-            val ubicacion = "Línea $linea"
-            if (campos.size != cabecera.size) {
-                throw FormatoRespaldoException(
-                    "$ubicacion: se esperaban ${cabecera.size} columnas y hay ${campos.size}."
+    // ---------------------------------------------------------------- Restaurar
+
+    /** Lee y valida un respaldo sin modificar nada. */
+    @Throws(FormatoRespaldoException::class)
+    fun leer(texto: String): RespaldoLeido {
+        val contenido = texto.removePrefix(BOM)
+        val version = decodificar(CabeceraRespaldo.serializer(), contenido).version
+        if (version != Respaldo.VERSION_ACTUAL) {
+            throw FormatoRespaldoException(
+                if (version == null) "El archivo no es un respaldo de la app."
+                else "Versión de respaldo no admitida ($version); se esperaba la ${Respaldo.VERSION_ACTUAL}."
+            )
+        }
+        return validar(decodificar(Respaldo.serializer(), contenido))
+    }
+
+    /** Reemplaza todos los datos por los del respaldo, en una sola transacción. */
+    fun restaurar(respaldo: RespaldoLeido) = db.transaction {
+        db.movimientoQueries.eliminarTodos()
+        db.categoriaQueries.eliminarSubcategorias()
+        db.categoriaQueries.eliminarTodas()
+        db.cuentaQueries.eliminarTodas()
+        db.grupoCuentaQueries.eliminarTodos()
+        db.configuracionQueries.eliminarTodas()
+
+        respaldo.grupos.forEach { db.insertarFila(it, it.id) }
+        respaldo.cuentas.forEach { db.insertarFila(it, it.id) }
+        respaldo.categorias.sortedBy { it.padreId != null }.forEach { db.insertarFila(it, it.id) }
+        respaldo.movimientos.forEach { db.insertarFila(it, it.id) }
+        respaldo.configuracion.forEach { (clave, valor) -> db.configuracionQueries.guardar(clave, valor) }
+    }
+
+    private fun <T> decodificar(tipo: DeserializationStrategy<T>, texto: String): T = try {
+        json.decodeFromString(tipo, texto)
+    } catch (e: SerializationException) {
+        throw FormatoRespaldoException("El archivo no es un respaldo válido: ${e.message}", e)
+    }
+
+    private fun validar(r: Respaldo): RespaldoLeido {
+        val grupos = r.grupos.mapIndexed { i, g ->
+            exigir(g.nombre.isNotBlank(), "Grupo", i, "falta el nombre.")
+            GrupoCuenta(g.nombre, g.orden, g.archivado, g.id)
+        }
+        sinRepetidos("Grupo", grupos) { it.id }
+        sinRepetidos("Grupo", grupos) { if (it.archivado) null else it.nombre }
+
+        val idsGrupo = grupos.map { it.id }.toSet()
+        val cuentas = r.cuentas.mapIndexed { i, c ->
+            exigir(c.nombre.isNotBlank(), "Cuenta", i, "falta el nombre.")
+            exigir(c.moneda.isNotBlank(), "Cuenta", i, "falta la moneda.")
+            exigir(c.grupoId in idsGrupo, "Cuenta", i, "el grupo ${c.grupoId} no existe.")
+            exigir(listOfNotNull(c.diaCorte, c.diaPago).all { it in 1..31 }, "Cuenta", i, "día de corte o pago inválido.")
+            Cuenta(
+                c.grupoId, c.nombre, c.moneda, enumerado<Comportamiento>(c.comportamiento, "Cuenta", i),
+                c.saldoInicialCentavos, c.incluirEnTotal, c.diaCorte, c.diaPago, c.nota, c.orden, c.archivada, c.id,
+            )
+        }
+        sinRepetidos("Cuenta", cuentas) { it.id }
+        sinRepetidos("Cuenta", cuentas) { if (it.archivada) null else it.nombre }
+
+        val categorias = r.categorias.mapIndexed { i, c ->
+            exigir(c.nombre.isNotBlank(), "Categoría", i, "falta el nombre.")
+            Categoria(
+                enumerado<TipoCategoria>(c.tipo, "Categoría", i), c.nombre, c.emoji, c.padreId, c.orden, c.archivada, c.id,
+            )
+        }
+        sinRepetidos("Categoría", categorias) { it.id }
+        sinRepetidos("Categoría", categorias) { if (it.archivada) null else Triple(it.tipo, it.padreId, it.nombre) }
+        val categoriaPorId = categorias.associateBy { it.id }
+        categorias.forEachIndexed { i, c ->
+            if (c.padreId != null) {
+                val padre = categoriaPorId[c.padreId]
+                exigir(
+                    padre != null && padre.padreId == null && padre.tipo == c.tipo, "Categoría", i,
+                    "la categoría principal ${c.padreId} no es válida.",
                 )
             }
-            fun campo(nombre: String): String? = indices[nombre]?.let { campos[it] }
-            fun opcional(nombre: String): String? = campo(nombre)?.trim()?.takeIf { it.isNotEmpty() }
-
-            val montoTexto = campo("monto").orEmpty().trim()
-            val monto = montoTexto.replace(',', '.').toDoubleOrNull()
-                ?: throw FormatoRespaldoException("$ubicacion: monto inválido '$montoTexto'.")
-            val diaPago = opcional("dia_pago")?.let {
-                it.toIntOrNull() ?: throw FormatoRespaldoException("$ubicacion: día de pago inválido '$it'.")
-            }
-            val esRecurrente = opcional("es_recurrente")?.let {
-                parsearBooleano(it) ?: throw FormatoRespaldoException("$ubicacion: es_recurrente inválido '$it'.")
-            }
-
-            GastoRespaldo(
-                tipo = campo("tipo").orEmpty(),
-                descripcion = campo("descripcion").orEmpty(),
-                monto = monto,
-                fecha = campo("fecha").orEmpty(),
-                diaPago = diaPago,
-                subcategoria = campo("subcategoria"),
-                esRecurrente = esRecurrente,
-            ).aDominio(ubicacion)
         }
+
+        val cuentaPorId = cuentas.associateBy { it.id }
+        val movimientos = r.movimientos.mapIndexed { i, m ->
+            val movimiento = Movimiento(
+                tipo = enumerado(m.tipo, "Movimiento", i),
+                fecha = analizar("Movimiento", i, "fecha inválida '${m.fecha}'.") { LocalDate.parse(m.fecha) },
+                montoCentavos = m.montoCentavos,
+                cuentaId = m.cuentaId,
+                hora = m.hora?.let { analizar("Movimiento", i, "hora inválida '$it'.") { LocalTime.parse(it) } },
+                cuentaDestinoId = m.cuentaDestinoId,
+                categoriaId = m.categoriaId,
+                nota = m.nota,
+                descripcion = m.descripcion,
+                etiqueta = m.etiqueta,
+                id = m.id,
+            )
+            val error = ValidadorMovimiento.validar(
+                movimiento = movimiento,
+                cuenta = cuentaPorId[m.cuentaId],
+                destino = m.cuentaDestinoId?.let(cuentaPorId::get),
+                categoria = m.categoriaId?.let(categoriaPorId::get),
+                permitirArchivadas = true,
+            )
+            if (error != null) fallar("Movimiento", i, error)
+            movimiento
+        }
+        sinRepetidos("Movimiento", movimientos) { it.id }
+
+        return RespaldoLeido(grupos, cuentas, categorias, movimientos, r.configuracion)
     }
 
-    // ---------------------------------------------------------------- CSV
+    // ---------------------------------------------------------------- Auxiliares
 
-    /**
-     * Parser CSV (RFC 4180): campos entre comillas con comas, comillas dobles (`""`) y
-     * saltos de línea. Devuelve cada registro junto a la línea física donde empieza.
-     * Ignora las líneas vacías.
-     */
-    private fun parsearCsv(texto: String): List<Pair<Int, List<String>>> {
-        val registros = mutableListOf<Pair<Int, List<String>>>()
-        var campos = mutableListOf<String>()
-        val campo = StringBuilder()
-        var enComillas = false
-        var linea = 1
-        var lineaInicio = 1
-        var i = 0
+    private fun grupos() = db.grupoCuentaQueries.listar().executeAsList().map { it.aModelo() }
+    private fun cuentas() = db.cuentaQueries.listar().executeAsList().map { it.aModelo() }
+    private fun categorias() = db.categoriaQueries.listar().executeAsList().map { it.aModelo() }
+    private fun movimientos() = db.movimientoQueries.listar().executeAsList().map { it.aModelo() }
 
-        fun cerrarRegistro() {
-            campos.add(campo.toString())
-            campo.clear()
-            val vacio = campos.size == 1 && campos[0].isBlank()
-            if (!vacio) registros.add(lineaInicio to campos)
-            campos = mutableListOf()
-        }
+    private fun fallar(registro: String, indice: Int, mensaje: String): Nothing =
+        throw FormatoRespaldoException("$registro ${indice + 1}: $mensaje")
 
-        while (i < texto.length) {
-            val c = texto[i]
-            if (enComillas) {
-                when {
-                    c == '"' && texto.getOrNull(i + 1) == '"' -> { campo.append('"'); i++ }
-                    c == '"' -> enComillas = false
-                    else -> {
-                        if (c == '\n') linea++
-                        campo.append(c)
-                    }
-                }
-            } else {
-                when (c) {
-                    '"' -> enComillas = true
-                    SEPARADOR -> { campos.add(campo.toString()); campo.clear() }
-                    '\r' -> Unit // CRLF: el '\n' siguiente cierra el registro
-                    '\n' -> {
-                        cerrarRegistro()
-                        linea++
-                        lineaInicio = linea
-                    }
-                    else -> campo.append(c)
-                }
-            }
-            i++
+    private fun exigir(condicion: Boolean, registro: String, indice: Int, mensaje: String) {
+        if (!condicion) fallar(registro, indice, mensaje)
+    }
+
+    private inline fun <T> analizar(registro: String, indice: Int, mensaje: String, bloque: () -> T): T = try {
+        bloque()
+    } catch (_: IllegalArgumentException) {
+        fallar(registro, indice, mensaje)
+    }
+
+    private inline fun <reified E : Enum<E>> enumerado(valor: String, registro: String, indice: Int): E =
+        enumValues<E>().firstOrNull { it.name == valor } ?: fallar(registro, indice, "valor desconocido '$valor'.")
+
+    /** Las claves `null` no se comparan. */
+    private fun <T> sinRepetidos(registro: String, lista: List<T>, clave: (T) -> Any?) {
+        val vistas = mutableSetOf<Any>()
+        lista.forEachIndexed { i, elemento ->
+            val valor = clave(elemento)
+            if (valor != null && !vistas.add(valor)) fallar(registro, i, "está repetido.")
         }
-        if (enComillas) {
-            throw FormatoRespaldoException("Línea $lineaInicio: comillas sin cerrar.")
-        }
-        if (campo.isNotEmpty() || campos.isNotEmpty()) cerrarRegistro()
-        return registros
     }
 
     private fun escaparCsv(valor: String): String =
-        if (valor.any { it == SEPARADOR || it == '"' || it == '\n' || it == '\r' }) {
-            "\"" + valor.replace("\"", "\"\"") + "\""
-        } else {
-            valor
-        }
-
-    private fun parsearBooleano(valor: String): Boolean? = when (valor.lowercase()) {
-        "1", "true", "si", "sí" -> true
-        "0", "false", "no" -> false
-        else -> null
-    }
-
-    /**
-     * Monto sin notación científica (que `Double.toString()` usa a partir de 10^7),
-     * para que el CSV sea legible en hojas de cálculo.
-     */
-    private fun formatearMonto(monto: Double): String {
-        val texto = monto.toString()
-        if ('E' !in texto && 'e' !in texto) return texto
-        val centavos = (monto * 100).roundToLong()
-        val signo = if (centavos < 0) "-" else ""
-        val absCent = abs(centavos)
-        return "$signo${absCent / 100}.${(absCent % 100).toString().padStart(2, '0')}"
-    }
+        if (valor.any { it in ",\"\n\r" }) "\"" + valor.replace("\"", "\"\"") + "\"" else valor
 
     private companion object {
-        const val BOM = "﻿"
-        const val SEPARADOR = ','
-        val COLUMNAS = listOf(
-            "tipo", "descripcion", "monto", "fecha", "dia_pago", "subcategoria", "es_recurrente",
-        )
-        val COLUMNAS_OBLIGATORIAS = listOf("tipo", "descripcion", "monto", "fecha")
+        const val BOM = "\uFEFF"
+        const val COLUMNAS_CSV =
+            "fecha,hora,tipo,cuenta,cuenta_destino,categoria,subcategoria,monto,moneda,nota,descripcion,etiqueta"
     }
 }

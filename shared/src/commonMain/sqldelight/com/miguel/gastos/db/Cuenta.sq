@@ -1,0 +1,58 @@
+CREATE TABLE cuentas (
+  id INTEGER NOT NULL PRIMARY KEY,
+  grupo_id INTEGER NOT NULL REFERENCES grupos_cuenta(id),
+  nombre TEXT NOT NULL,
+  comportamiento TEXT NOT NULL,
+  saldo_inicial_centavos INTEGER NOT NULL DEFAULT 0,
+  moneda TEXT NOT NULL,
+  incluir_en_total INTEGER NOT NULL DEFAULT 1,
+  dia_corte INTEGER,
+  dia_pago INTEGER,
+  nota TEXT,
+  orden INTEGER NOT NULL,
+  archivada INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE UNIQUE INDEX cuentas_nombre ON cuentas(nombre) WHERE archivada = 0;
+CREATE INDEX cuentas_grupo ON cuentas(grupo_id);
+
+insertar:
+INSERT INTO cuentas (id, grupo_id, nombre, comportamiento, saldo_inicial_centavos, moneda, incluir_en_total,
+  dia_corte, dia_pago, nota, orden, archivada)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM cuentas;
+
+listar:
+SELECT * FROM cuentas ORDER BY orden, id;
+
+buscarPorId:
+SELECT * FROM cuentas WHERE id = ?;
+
+siguienteOrden:
+SELECT coalesce(max(orden), -1) + 1 FROM cuentas WHERE grupo_id = ?;
+
+actualizar:
+UPDATE cuentas SET grupo_id = ?, nombre = ?, comportamiento = ?, saldo_inicial_centavos = ?, moneda = ?,
+  incluir_en_total = ?, dia_corte = ?, dia_pago = ?, nota = ?, orden = ?, archivada = ?
+WHERE id = ?;
+
+actualizarOrden:
+UPDATE cuentas SET orden = ? WHERE id = ?;
+
+eliminar:
+DELETE FROM cuentas WHERE id = ?;
+
+eliminarTodas:
+DELETE FROM cuentas;
+
+-- Saldo de cada cuenta hasta una fecha, incluida.
+saldos:
+SELECT c.id,
+  c.saldo_inicial_centavos
+  + coalesce((SELECT sum(CASE WHEN m.tipo IN ('INGRESO', 'AJUSTE') THEN m.monto_centavos ELSE -m.monto_centavos END)
+      FROM movimientos m WHERE m.cuenta_id = c.id AND m.fecha <= :hasta), 0)
+  + coalesce((SELECT sum(d.monto_centavos)
+      FROM movimientos d WHERE d.cuenta_destino_id = c.id AND d.fecha <= :hasta), 0) AS saldo
+FROM cuentas c;

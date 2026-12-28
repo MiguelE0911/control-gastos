@@ -1,0 +1,16 @@
+CREATE TABLE configuracion (
+  clave TEXT NOT NULL PRIMARY KEY,
+  valor TEXT NOT NULL
+);
+
+guardar:
+INSERT OR REPLACE INTO configuracion (clave, valor) VALUES (?, ?);
+
+obtener:
+SELECT valor FROM configuracion WHERE clave = ?;
+
+listar:
+SELECT * FROM configuracion ORDER BY clave;
+
+eliminarTodas:
+DELETE FROM configuracion;

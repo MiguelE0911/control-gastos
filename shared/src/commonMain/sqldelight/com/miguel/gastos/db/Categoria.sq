@@ -1,0 +1,48 @@
+CREATE TABLE categorias (
+  id INTEGER NOT NULL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  nombre TEXT NOT NULL,
+  emoji TEXT,
+  padre_id INTEGER REFERENCES categorias(id),
+  orden INTEGER NOT NULL,
+  archivada INTEGER NOT NULL DEFAULT 0
+);
+
+-- Dos índices porque SQLite considera distintos los padre_id nulos.
+CREATE UNIQUE INDEX categorias_nombre_raiz ON categorias(tipo, nombre) WHERE archivada = 0 AND padre_id IS NULL;
+CREATE UNIQUE INDEX categorias_nombre_sub ON categorias(tipo, padre_id, nombre) WHERE archivada = 0 AND padre_id IS NOT NULL;
+CREATE INDEX categorias_padre ON categorias(padre_id);
+
+insertar:
+INSERT INTO categorias (id, tipo, nombre, emoji, padre_id, orden, archivada) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM categorias;
+
+listar:
+SELECT * FROM categorias ORDER BY orden, id;
+
+buscarPorId:
+SELECT * FROM categorias WHERE id = ?;
+
+siguienteOrden:
+SELECT coalesce(max(orden), -1) + 1 FROM categorias WHERE tipo = ?;
+
+actualizar:
+UPDATE categorias SET nombre = ?, emoji = ?, padre_id = ?, orden = ?, archivada = ? WHERE id = ?;
+
+actualizarOrden:
+UPDATE categorias SET orden = ? WHERE id = ?;
+
+archivarConSubcategorias:
+UPDATE categorias SET archivada = 1 WHERE id = :id OR padre_id = :id;
+
+eliminar:
+DELETE FROM categorias WHERE id = ?;
+
+-- Las subcategorías van primero para respetar la clave foránea.
+eliminarSubcategorias:
+DELETE FROM categorias WHERE padre_id IS NOT NULL;
+
+eliminarTodas:
+DELETE FROM categorias;

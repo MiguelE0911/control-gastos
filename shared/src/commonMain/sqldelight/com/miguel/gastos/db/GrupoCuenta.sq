@@ -1,0 +1,35 @@
+CREATE TABLE grupos_cuenta (
+  id INTEGER NOT NULL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  orden INTEGER NOT NULL,
+  archivado INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE UNIQUE INDEX grupos_cuenta_nombre ON grupos_cuenta(nombre) WHERE archivado = 0;
+
+insertar:
+INSERT INTO grupos_cuenta (id, nombre, orden, archivado) VALUES (?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM grupos_cuenta;
+
+listar:
+SELECT * FROM grupos_cuenta ORDER BY orden, id;
+
+buscarPorId:
+SELECT * FROM grupos_cuenta WHERE id = ?;
+
+siguienteOrden:
+SELECT coalesce(max(orden), -1) + 1 FROM grupos_cuenta;
+
+actualizar:
+UPDATE grupos_cuenta SET nombre = ?, orden = ?, archivado = ? WHERE id = ?;
+
+actualizarOrden:
+UPDATE grupos_cuenta SET orden = ? WHERE id = ?;
+
+eliminar:
+DELETE FROM grupos_cuenta WHERE id = ?;
+
+eliminarTodos:
+DELETE FROM grupos_cuenta;

@@ -1,0 +1,83 @@
+CREATE TABLE movimientos (
+  id INTEGER NOT NULL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  fecha TEXT NOT NULL,
+  hora TEXT,
+  monto_centavos INTEGER NOT NULL,
+  cuenta_id INTEGER NOT NULL REFERENCES cuentas(id),
+  cuenta_destino_id INTEGER REFERENCES cuentas(id),
+  categoria_id INTEGER REFERENCES categorias(id),
+  nota TEXT,
+  descripcion TEXT,
+  etiqueta TEXT
+);
+
+CREATE INDEX movimientos_fecha ON movimientos(fecha);
+CREATE INDEX movimientos_cuenta ON movimientos(cuenta_id, fecha);
+CREATE INDEX movimientos_destino ON movimientos(cuenta_destino_id, fecha);
+CREATE INDEX movimientos_categoria ON movimientos(categoria_id, fecha);
+CREATE INDEX movimientos_etiqueta ON movimientos(etiqueta, fecha);
+
+insertar:
+INSERT INTO movimientos (id, tipo, fecha, hora, monto_centavos, cuenta_id, cuenta_destino_id, categoria_id,
+  nota, descripcion, etiqueta)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM movimientos;
+
+listar:
+SELECT * FROM movimientos ORDER BY fecha DESC, hora DESC, id DESC;
+
+listarEntre:
+SELECT * FROM movimientos WHERE fecha >= :desde AND fecha <= :hasta ORDER BY fecha DESC, hora DESC, id DESC;
+
+buscarPorId:
+SELECT * FROM movimientos WHERE id = ?;
+
+actualizar:
+UPDATE movimientos SET tipo = ?, fecha = ?, hora = ?, monto_centavos = ?, cuenta_id = ?, cuenta_destino_id = ?,
+  categoria_id = ?, nota = ?, descripcion = ?, etiqueta = ?
+WHERE id = ?;
+
+eliminar:
+DELETE FROM movimientos WHERE id = ?;
+
+eliminarTodos:
+DELETE FROM movimientos;
+
+contarPorCuenta:
+SELECT count(*) FROM movimientos WHERE cuenta_id = :cuenta OR cuenta_destino_id = :cuenta;
+
+contarPorCategoria:
+SELECT count(*) FROM movimientos WHERE categoria_id = ?;
+
+cambiarCategoria:
+UPDATE movimientos SET categoria_id = :destino WHERE categoria_id = :origen;
+
+etiquetas:
+SELECT DISTINCT etiqueta FROM movimientos WHERE etiqueta IS NOT NULL ORDER BY etiqueta;
+
+-- Los totales excluyen transferencias y ajustes.
+totales:
+SELECT m.tipo, sum(m.monto_centavos) AS total
+FROM movimientos m JOIN cuentas c ON c.id = m.cuenta_id
+WHERE m.fecha >= :desde AND m.fecha <= :hasta AND c.moneda = :moneda AND m.tipo IN ('GASTO', 'INGRESO')
+GROUP BY m.tipo;
+
+totalesPorDia:
+SELECT m.fecha, m.tipo, sum(m.monto_centavos) AS total
+FROM movimientos m JOIN cuentas c ON c.id = m.cuenta_id
+WHERE m.fecha >= :desde AND m.fecha <= :hasta AND c.moneda = :moneda AND m.tipo IN ('GASTO', 'INGRESO')
+GROUP BY m.fecha, m.tipo
+ORDER BY m.fecha;
+
+-- Agrupa por categoría raíz: el gasto de una subcategoría suma en su padre.
+totalesPorCategoria:
+SELECT coalesce(k.padre_id, k.id) AS raiz_id, sum(m.monto_centavos) AS total
+FROM movimientos m
+JOIN categorias k ON k.id = m.categoria_id
+JOIN cuentas c ON c.id = m.cuenta_id
+WHERE m.fecha >= :desde AND m.fecha <= :hasta AND c.moneda = :moneda AND m.tipo = :tipo
+GROUP BY raiz_id
+ORDER BY total DESC;
