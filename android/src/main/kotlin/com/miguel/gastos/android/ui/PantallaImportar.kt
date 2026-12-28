@@ -56,7 +56,7 @@ fun PantallaImportar(viewModel: ImportarViewModel, onVolver: () -> Unit) {
                 if (resultado.omitidos > 0) Text("Omitidos porque ya estaban en la app: ${resultado.omitidos}")
                 Button(onVolver, Modifier.fillMaxWidth()) { Text("Listo") }
             } else if (vista == null) {
-                Text("En Money Manager, exporta tus datos a Excel y elige aquí el archivo .xlsx.")
+                Text("Exporta tus datos a Excel desde la otra app y elige aquí el archivo .xlsx.")
                 Text("Antes de importar verás un resumen. Repetir un archivo no duplica movimientos.")
             }
             OutlinedButton({ elegir.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !estado.ocupado) {

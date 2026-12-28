@@ -56,7 +56,7 @@ fun PantallaAjustes(
         Entrada("Recurrentes y cuotas", "Lo que se registra solo cada cierto tiempo", onRecurrentes)
         Entrada("Plantillas", "Movimientos frecuentes para rellenar con un toque", onPlantillas)
         Entrada("Respaldo", avisoRespaldo, onRespaldo)
-        Entrada("Importar desde Money Manager", "Traer tu historial desde un archivo .xlsx", onImportar)
+        Entrada("Importar desde otra app", "Traer tu historial desde un archivo .xlsx", onImportar)
         Entrada("Tema y colores", "Claro, oscuro y color de acento", onApariencia)
         Entrada("Seguridad", "Contraseña, huella o rostro para abrir la app", onSeguridad)
     }

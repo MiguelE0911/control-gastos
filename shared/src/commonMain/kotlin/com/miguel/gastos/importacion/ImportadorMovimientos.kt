@@ -36,15 +36,15 @@ sealed interface DestinoCuenta {
 
 data class ResultadoImportacion(val importados: Int, val omitidos: Int)
 
-/** Importa una exportación de Money Manager, todo o nada. Reimportar el mismo archivo no duplica. */
-class ImportadorMoneyManager(private val db: GastosDatabase) {
+/** Importa los movimientos exportados desde otra app, todo o nada. Reimportar el mismo archivo no duplica. */
+class ImportadorMovimientos(private val db: GastosDatabase) {
 
     private val cuentas = CuentaRepository(db)
     private val categorias = CategoriaRepository(db)
     private val movimientos = MovimientoRepository(db)
     private val configuracion = ConfiguracionRepository(db)
 
-    fun vistaPrevia(archivo: ArchivoMoneyManager): VistaPreviaImportacion = db.transactionWithResult {
+    fun vistaPrevia(archivo: ArchivoImportado): VistaPreviaImportacion = db.transactionWithResult {
         val existentes = existentes(archivo)
         val nuevos = sinRepetidos(archivo, existentes)
         val activas = categorias.listarTodas().filter { !it.archivada }
@@ -71,7 +71,7 @@ class ImportadorMoneyManager(private val db: GastosDatabase) {
     }
 
     /** [destinos] indica, por nombre, qué hacer con las cuentas que no existen en la app. */
-    fun importar(archivo: ArchivoMoneyManager, destinos: Map<String, DestinoCuenta>): ResultadoImportacion =
+    fun importar(archivo: ArchivoImportado, destinos: Map<String, DestinoCuenta>): ResultadoImportacion =
         db.transactionWithResult {
             val existentes = existentes(archivo)
             val ids = archivo.cuentas.mapValues { (nombre, moneda) ->
@@ -119,7 +119,7 @@ class ImportadorMoneyManager(private val db: GastosDatabase) {
         }
 
     /** Id de las cuentas ya conocidas: primero por una importación anterior y después por nombre. */
-    private fun existentes(archivo: ArchivoMoneyManager): Map<String, Long> {
+    private fun existentes(archivo: ArchivoImportado): Map<String, Long> {
         val todas = cuentas.listarTodas().sortedBy { it.archivada }
         return buildMap {
             for (nombre in archivo.cuentas.keys) {
@@ -134,7 +134,7 @@ class ImportadorMoneyManager(private val db: GastosDatabase) {
      * Quita los movimientos que ya están en la app, contando repeticiones. La clave no incluye nota ni categoría,
      * porque el usuario puede cambiarlas (o fusionar categorías) después de importar.
      */
-    private fun sinRepetidos(archivo: ArchivoMoneyManager, ids: Map<String, Long>): List<MovimientoArchivo> {
+    private fun sinRepetidos(archivo: ArchivoImportado, ids: Map<String, Long>): List<MovimientoArchivo> {
         val guardados = movimientos.listarTodos()
             .groupingBy { Clave(it.fecha, it.hora, it.cuentaId, it.tipo, it.montoCentavos) }
             .eachCount().toMutableMap()

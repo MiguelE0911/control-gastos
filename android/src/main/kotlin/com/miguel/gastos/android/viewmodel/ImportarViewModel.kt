@@ -1,7 +1,7 @@
 package com.miguel.gastos.android.viewmodel
 
 import com.miguel.gastos.android.Datos
-import com.miguel.gastos.importacion.ArchivoMoneyManager
+import com.miguel.gastos.importacion.ArchivoImportado
 import com.miguel.gastos.importacion.DestinoCuenta
 import com.miguel.gastos.importacion.LectorXlsx
 import com.miguel.gastos.importacion.ResultadoImportacion
@@ -23,7 +23,7 @@ data class EstadoImportar(
 )
 
 class ImportarViewModel(datos: Datos) : PantallaViewModel(datos) {
-    private var archivo: ArchivoMoneyManager? = null
+    private var archivo: ArchivoImportado? = null
     private val _estado = MutableStateFlow(EstadoImportar())
     val estado = _estado.asStateFlow()
 
@@ -41,7 +41,7 @@ class ImportarViewModel(datos: Datos) : PantallaViewModel(datos) {
     fun leer(abrir: () -> InputStream?) = ocupado {
         val (leido, vista) = datos.leer {
             val entrada = checkNotNull(abrir()) { "no se pudo abrir el archivo." }
-            val leido = ArchivoMoneyManager.leer(entrada.use(LectorXlsx::leer))
+            val leido = ArchivoImportado.leer(entrada.use(LectorXlsx::leer))
             leido to importador.vistaPrevia(leido)
         }
         archivo = leido

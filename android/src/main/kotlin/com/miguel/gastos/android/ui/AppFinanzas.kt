@@ -263,7 +263,7 @@ private fun Bienvenida(onCrearCuenta: () -> Unit, onRestaurar: () -> Unit, onImp
         textAlign = TextAlign.Center,
     )
     Button(onClick = onCrearCuenta) { Text("Crear mi primera cuenta") }
-    TextButton(onClick = onImportar) { Text("Importar desde Money Manager") }
+    TextButton(onClick = onImportar) { Text("Importar desde otra app") }
     TextButton(onClick = onRestaurar) { Text("Restaurar un respaldo") }
 }
 

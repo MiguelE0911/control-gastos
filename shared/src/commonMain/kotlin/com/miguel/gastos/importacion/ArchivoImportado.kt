@@ -48,8 +48,8 @@ data class MovimientoArchivo(
     val etiqueta: String? = null,
 )
 
-/** Exportación `.xlsx` de Money Manager ya interpretada. */
-class ArchivoMoneyManager private constructor(val movimientos: List<MovimientoArchivo>) {
+/** Exportación `.xlsx` de otra app de finanzas, ya interpretada. */
+class ArchivoImportado private constructor(val movimientos: List<MovimientoArchivo>) {
 
     /** Moneda de cada cuenta del archivo, por nombre y en orden de aparición. */
     val cuentas: Map<String, String> = buildMap {
@@ -82,7 +82,7 @@ class ArchivoMoneyManager private constructor(val movimientos: List<MovimientoAr
         )
 
         /** Interpreta todas las filas; si una es inválida, no se importa ninguna. */
-        fun leer(filas: List<FilaHoja>): ArchivoMoneyManager {
+        fun leer(filas: List<FilaHoja>): ArchivoImportado {
             val conDatos = filas.filter { fila -> fila.celdas.any { !it.isNullOrBlank() } }
             val cabecera = conDatos.firstOrNull()?.celdas.orEmpty().map { it.orEmpty().trim() }
             val coincide = CABECERA.indices.all {
@@ -90,10 +90,10 @@ class ArchivoMoneyManager private constructor(val movimientos: List<MovimientoAr
                 it == MONEDA_BASE || cabecera.getOrNull(it).equals(CABECERA[it], ignoreCase = true)
             }
             if (!coincide) {
-                throw ImportacionException("El archivo no tiene las columnas de una exportación de Money Manager en español.")
+                throw ImportacionException("El archivo no tiene el formato esperado. Debe incluir, en español, columnas como Fecha, Cuenta, Categoría e Importe.")
             }
             if (conDatos.size == 1) throw ImportacionException("El archivo no contiene movimientos.")
-            return ArchivoMoneyManager(conDatos.drop(1).map(::interpretar))
+            return ArchivoImportado(conDatos.drop(1).map(::interpretar))
         }
 
         private fun interpretar(fila: FilaHoja): MovimientoArchivo {

@@ -12,18 +12,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-class ImportadorMoneyManagerTest {
+class ImportadorMovimientosTest {
 
     private val d = DatosPrueba()
     private val bd = d.bd
-    private val hoja = hojaMM(
-        filaMM("Gasto", "🍽️ Comida", "10.00", sub = "Café"),
-        filaMM("Gasto", "🎬 Ocio", "5.00", cuenta = "banco"),
-        filaMM("Gasto", "🎬 Ocio", "5.00", cuenta = "banco"),
-        filaMM("Dinero gastado", "Efectivo", "20.00"),
-        filaMM("Ingreso", "Modificar saldo", "100.00", fecha = "2026-08-01 08:00:00"),
+    private val hoja = hojaPrueba(
+        filaPrueba("Gasto", "🍽️ Comida", "10.00", sub = "Café"),
+        filaPrueba("Gasto", "🎬 Ocio", "5.00", cuenta = "banco"),
+        filaPrueba("Gasto", "🎬 Ocio", "5.00", cuenta = "banco"),
+        filaPrueba("Dinero gastado", "Efectivo", "20.00"),
+        filaPrueba("Ingreso", "Modificar saldo", "100.00", fecha = "2026-08-01 08:00:00"),
     )
-    private val archivo = ArchivoMoneyManager.leer(hoja)
+    private val archivo = ArchivoImportado.leer(hoja)
     private val destinos = mapOf("Ahorros" to DestinoCuenta.Nueva("Mis ahorros", d.grupo))
 
     @Test
@@ -62,7 +62,7 @@ class ImportadorMoneyManagerTest {
         assertEquals(ResultadoImportacion(0, 5), bd.importador.importar(archivo, emptyMap()))
 
         // Una tercera compra idéntica sí es nueva.
-        val conOtra = ArchivoMoneyManager.leer(hojaMM(*(hoja.drop(1).map { it.celdas } + listOf(hoja[2].celdas)).toTypedArray()))
+        val conOtra = ArchivoImportado.leer(hojaPrueba(*(hoja.drop(1).map { it.celdas } + listOf(hoja[2].celdas)).toTypedArray()))
         assertEquals(ResultadoImportacion(1, 5), bd.importador.importar(conOtra, emptyMap()))
     }
 
@@ -73,7 +73,7 @@ class ImportadorMoneyManagerTest {
         // "Ahorros" y "Efectivo" terminarían siendo la misma cuenta.
         val mismo = mapOf("Ahorros" to DestinoCuenta.Existente(d.efectivo))
         assertTrue(assertFailsWith<ImportacionException> { bd.importador.importar(archivo, mismo) }.message!!.startsWith("Fila 5"))
-        val euros = ArchivoMoneyManager.leer(hojaMM(filaMM("Gasto", "X", cuenta = "Banco", moneda = "EUR")))
+        val euros = ArchivoImportado.leer(hojaPrueba(filaPrueba("Gasto", "X", cuenta = "Banco", moneda = "EUR")))
         assertFailsWith<ImportacionException> { bd.importador.importar(euros, emptyMap()) }
         assertEquals(antes, bd.respaldo.exportarJson())
     }
