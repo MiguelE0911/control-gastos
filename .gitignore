@@ -41,6 +41,7 @@ captures/
 /nbdist/
 /.nb-gradle/
 build/
+desktop-javafx/bin/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
@@ -54,3 +55,5 @@ Thumbs.db
 
 ### Documentación ###
 PROJECT_PLAN_KMP.md
+CLAUDE.md
+PLAN_DESARROLLO.md

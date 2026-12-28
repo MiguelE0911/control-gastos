@@ -10,7 +10,7 @@ plugins {
 kotlin {
     jvmToolchain(21)
 
-    // Target JVM: Desktop (JavaFX).
+    // Target JVM: ejecuta los tests rápido (jvmTest); hoy no hay app de escritorio.
     jvm()
 
     // Target Android: biblioteca KMP consumida por :android.
