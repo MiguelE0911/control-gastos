@@ -41,7 +41,12 @@ import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.util.Dinero
 
 @Composable
-fun PantallaCuentas(viewModel: CuentasViewModel, barra: @Composable () -> Unit, onAbrir: (Long) -> Unit) {
+fun PantallaCuentas(
+    viewModel: CuentasViewModel,
+    barra: @Composable () -> Unit,
+    onNueva: () -> Unit,
+    onAbrir: (Long) -> Unit,
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     var verArchivadas by rememberSaveable { mutableStateOf(false) }
     var grupoEnEdicion by remember { mutableStateOf<GrupoCuenta?>(null) }
@@ -51,7 +56,7 @@ fun PantallaCuentas(viewModel: CuentasViewModel, barra: @Composable () -> Unit, 
     Pantalla(
         "Cuentas", viewModel,
         barraInferior = barra,
-        agregar = "Agregar cuenta" to { onAbrir(0) },
+        agregar = "Agregar cuenta" to onNueva,
         acciones = {
             MenuAcciones(
                 "Opciones de cuentas",

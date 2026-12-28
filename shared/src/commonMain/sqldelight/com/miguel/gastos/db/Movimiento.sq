@@ -32,6 +32,11 @@ SELECT * FROM movimientos ORDER BY fecha DESC, hora DESC, id DESC;
 listarEntre:
 SELECT * FROM movimientos WHERE fecha >= :desde AND fecha <= :hasta ORDER BY fecha DESC, hora DESC, id DESC;
 
+listarPorCuenta:
+SELECT * FROM movimientos
+WHERE (cuenta_id = :cuenta OR cuenta_destino_id = :cuenta) AND fecha >= :desde AND fecha <= :hasta
+ORDER BY fecha DESC, hora DESC, id DESC;
+
 buscarPorId:
 SELECT * FROM movimientos WHERE id = ?;
 

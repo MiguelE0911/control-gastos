@@ -5,6 +5,7 @@ import com.miguel.gastos.model.Comportamiento
 import com.miguel.gastos.model.Cuenta
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.ReglaException
+import com.miguel.gastos.model.Tema
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.service.Periodo
 import com.miguel.gastos.service.Totales
@@ -19,6 +20,7 @@ import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -56,6 +58,34 @@ class RepositoriosTest {
         assertEquals(mapOf("USD" to 13_700L), bd.saldos.patrimonio(d.dia))
         val antes = d.dia.minus(1, DateTimeUnit.DAY)
         assertEquals(mapOf(d.banco to 10_000L, d.efectivo to 0L), bd.saldos.saldos(antes))
+    }
+
+    @Test
+    fun ajustarSaldoCreaLaDiferencia() {
+        bd.movimientos.insertar(d.gasto(1_000))
+        assertTrue(bd.movimientos.ajustarSaldo(d.banco, 8_500, d.dia, LocalTime(10, 0)))
+        assertEquals(8_500, bd.saldos.saldos(d.dia)[d.banco])
+        assertEquals(-500, bd.movimientos.listarPorCuenta(d.banco, Periodo.mesDe(d.dia)).first().montoCentavos)
+        assertFalse(bd.movimientos.ajustarSaldo(d.banco, 8_500, d.dia, LocalTime(10, 0)))
+        assertEquals(2, bd.movimientos.listarTodos().size)
+    }
+
+    @Test
+    fun listaPorCuentaIncluyeTransferenciasRecibidas() {
+        bd.movimientos.insertar(d.gasto(1))
+        val id = bd.movimientos.insertar(d.transferencia(2))
+        assertEquals(listOf(id), bd.movimientos.listarPorCuenta(d.efectivo, Periodo.mesDe(d.dia)).map { it.id })
+    }
+
+    @Test
+    fun recuerdaElTema() {
+        assertEquals(Tema.SISTEMA, bd.configuracion.tema)
+        assertNull(bd.configuracion.acento)
+        bd.configuracion.tema = Tema.OSCURO
+        bd.configuracion.acento = 210
+        assertEquals(Tema.OSCURO to 210, bd.configuracion.tema to bd.configuracion.acento)
+        bd.configuracion.acento = null
+        assertNull(bd.configuracion.acento)
     }
 
     @Test

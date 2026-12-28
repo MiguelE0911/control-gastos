@@ -29,7 +29,7 @@ import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.TipoCategoria
 
 @Composable
-fun PantallaCategorias(viewModel: CategoriasViewModel, barra: @Composable () -> Unit) {
+fun PantallaCategorias(viewModel: CategoriasViewModel, onVolver: () -> Unit) {
     val todas by viewModel.estado.collectAsStateWithLifecycle()
     var tipo by rememberSaveable { mutableStateOf(TipoCategoria.GASTO) }
     var verArchivadas by rememberSaveable { mutableStateOf(false) }
@@ -57,7 +57,7 @@ fun PantallaCategorias(viewModel: CategoriasViewModel, barra: @Composable () -> 
 
     Pantalla(
         "Categorías", viewModel,
-        barraInferior = barra,
+        onVolver = onVolver,
         agregar = "Agregar categoría" to { creando = true },
         acciones = {
             MenuAcciones(

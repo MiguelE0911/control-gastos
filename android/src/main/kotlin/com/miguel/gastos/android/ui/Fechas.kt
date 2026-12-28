@@ -2,6 +2,7 @@ package com.miguel.gastos.android.ui
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import java.util.Calendar
 
@@ -12,6 +13,8 @@ object Fechas {
         "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
         "Noviembre", "Diciembre",
     )
+
+    private val DIAS = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 
     fun hoy(): LocalDate {
         val c = Calendar.getInstance()
@@ -25,6 +28,9 @@ object Fechas {
 
     fun formatear(fecha: LocalDate): String =
         "%02d/%02d/%04d".format(fecha.day, fecha.month.number, fecha.year)
+
+    /** Por ejemplo, `Lunes 28`. */
+    fun dia(fecha: LocalDate): String = "${DIAS[fecha.dayOfWeek.isoDayNumber - 1]} ${fecha.day}"
 
     fun mes(fecha: LocalDate): String = "${MESES[fecha.month.number - 1]} ${fecha.year}"
 }

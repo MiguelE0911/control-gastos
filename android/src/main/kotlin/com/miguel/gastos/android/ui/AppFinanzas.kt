@@ -1,6 +1,5 @@
 package com.miguel.gastos.android.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,100 +30,151 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.miguel.gastos.android.Datos
+import com.miguel.gastos.android.ui.theme.GastosTheme
+import com.miguel.gastos.android.viewmodel.AjustesViewModel
 import com.miguel.gastos.android.viewmodel.EstadoInicio
 import com.miguel.gastos.android.viewmodel.InicioViewModel
 import com.miguel.gastos.android.viewmodel.PantallaViewModel
 import com.miguel.gastos.android.viewmodel.fabricaViewModels
+import com.miguel.gastos.model.TipoMovimiento
 
-private enum class Pestana(val titulo: String, val icono: ImageVector) {
-    MOVIMIENTOS("Movimientos", Icons.AutoMirrored.Filled.List),
-    CUENTAS("Cuentas", Icons.Filled.AccountBox),
-    CATEGORIAS("Categorías", Icons.Filled.Star),
-    RESPALDO("Respaldo", Icons.Filled.Settings),
+private enum class Pestana(val ruta: String, val titulo: String, val icono: ImageVector) {
+    MOVIMIENTOS("movimientos", "Movimientos", Icons.AutoMirrored.Filled.List),
+    CUENTAS("cuentas", "Cuentas", Icons.Filled.AccountBox),
+    AJUSTES("ajustes", "Ajustes", Icons.Filled.Settings),
 }
 
 private const val MOVIMIENTO = "movimiento"
-private const val CUENTA = "cuenta"
+private const val EDITAR_CUENTA = "editar-cuenta"
+private const val DETALLE_CUENTA = "cuenta"
+private const val CATEGORIAS = "categorias"
+private const val RESPALDO = "respaldo"
+private const val APARIENCIA = "apariencia"
 
-/**
- * Raíz de la app. Los formularios se abren sobre las pestañas en una pila de textos `tipo:id:número`, que se
- * conserva al girar la pantalla; el id 0 indica un registro nuevo.
- */
+/** Raíz de la app. En las rutas con id, el 0 indica un registro nuevo. */
 @Composable
 fun AppFinanzas(datos: Datos) {
     val fabrica = remember(datos) { fabricaViewModels(datos) }
     val inicio: InicioViewModel = viewModel(factory = fabrica)
+    val ajustes: AjustesViewModel = viewModel(factory = fabrica)
     val estado by inicio.estado.collectAsStateWithLifecycle()
-    var pestana by rememberSaveable { mutableStateOf(Pestana.MOVIMIENTOS) }
-    var pila by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var contador by rememberSaveable { mutableIntStateOf(0) }
-    val estados = rememberSaveableStateHolder()
+    val apariencia by ajustes.apariencia.collectAsStateWithLifecycle()
 
-    fun abrir(tipo: String, id: Long) {
-        contador++
-        pila = pila + "$tipo:$id:$contador"
+    GastosTheme(apariencia.tema, apariencia.acento) {
+        when (val e = estado) {
+            EstadoInicio.Cargando -> Centrado { CircularProgressIndicator() }
+            is EstadoInicio.Error -> Centrado { Text(e.mensaje, textAlign = TextAlign.Center) }
+            else -> Navegacion(datos, fabrica, ajustes, sinCuentas = e == EstadoInicio.Vacio)
+        }
+    }
+}
+
+@Composable
+private fun Navegacion(
+    datos: Datos,
+    fabrica: ViewModelProvider.Factory,
+    ajustes: AjustesViewModel,
+    sinCuentas: Boolean,
+) {
+    val nav = rememberNavController()
+
+    /** Vuelve atrás solo si [entrada] sigue visible, para que un doble toque no cierre dos pantallas. */
+    fun volver(entrada: NavBackStackEntry) {
+        if (nav.currentBackStackEntry == entrada) nav.popBackStack()
     }
 
-    fun volver() {
-        pila.lastOrNull()?.let(estados::removeState)
-        pila = pila.dropLast(1)
+    @Composable
+    fun Barra(actual: Pestana) = BarraPestanas(actual) { destino ->
+        nav.navigate(destino.ruta) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
-    BackHandler(enabled = pila.isNotEmpty()) { volver() }
+    val conId = listOf(navArgument("id") { type = NavType.LongType })
 
-    when (val e = estado) {
-        EstadoInicio.Cargando -> Centrado { CircularProgressIndicator() }
-        is EstadoInicio.Error -> Centrado { Text(e.mensaje, textAlign = TextAlign.Center) }
-        else -> {
-            val actual = pila.lastOrNull()
-            // La clave única de cada entrada conserva lo escrito mientras otro formulario está encima.
-            estados.SaveableStateProvider(actual ?: pestana.name) {
-                val partes = actual?.split(":")
-                val id = partes?.get(1)?.toLong() ?: 0
-                when {
-                    partes?.first() == MOVIMIENTO -> FormularioMovimiento(
-                        id = id,
-                        datos = datos,
-                        viewModel = viewModel(factory = fabrica),
-                        onNuevaCuenta = { abrir(CUENTA, 0) },
-                        onVolver = ::volver,
-                    )
-
-                    partes?.first() == CUENTA -> FormularioCuenta(id, viewModel(factory = fabrica), ::volver)
-
-                    e == EstadoInicio.Vacio && pestana != Pestana.RESPALDO -> Bienvenida(
-                        onCrearCuenta = { abrir(CUENTA, 0) },
-                        onRestaurar = { pestana = Pestana.RESPALDO },
-                    )
-
-                    else -> {
-                        val barra = @Composable { BarraPestanas(pestana) { pestana = it } }
-                        when (pestana) {
-                            Pestana.MOVIMIENTOS ->
-                                PantallaMovimientos(viewModel(factory = fabrica), barra) { abrir(MOVIMIENTO, it) }
-                            Pestana.CUENTAS ->
-                                PantallaCuentas(viewModel(factory = fabrica), barra) { abrir(CUENTA, it) }
-                            Pestana.CATEGORIAS -> PantallaCategorias(viewModel(factory = fabrica), barra)
-                            Pestana.RESPALDO -> PantallaRespaldo(viewModel(factory = fabrica), barra)
-                        }
-                    }
-                }
+    NavHost(nav, startDestination = Pestana.MOVIMIENTOS.ruta) {
+        composable(Pestana.MOVIMIENTOS.ruta) {
+            if (sinCuentas) {
+                Bienvenida(
+                    onCrearCuenta = { nav.navigate("$EDITAR_CUENTA/0") },
+                    onRestaurar = { nav.navigate(RESPALDO) },
+                )
+            } else {
+                PantallaMovimientos(
+                    viewModel(factory = fabrica),
+                    barra = { Barra(Pestana.MOVIMIENTOS) },
+                    onNuevo = { fecha -> nav.navigate("$MOVIMIENTO/0" + fecha?.let { "?fecha=$it" }.orEmpty()) },
+                    onAbrir = { m ->
+                        nav.navigate(
+                            if (m.tipo == TipoMovimiento.AJUSTE) "$DETALLE_CUENTA/${m.cuentaId}" else "$MOVIMIENTO/${m.id}"
+                        )
+                    },
+                )
             }
         }
+        composable(Pestana.CUENTAS.ruta) {
+            PantallaCuentas(
+                viewModel(factory = fabrica),
+                barra = { Barra(Pestana.CUENTAS) },
+                onNueva = { nav.navigate("$EDITAR_CUENTA/0") },
+                onAbrir = { id -> nav.navigate("$DETALLE_CUENTA/$id") },
+            )
+        }
+        composable(Pestana.AJUSTES.ruta) {
+            PantallaAjustes(
+                ajustes,
+                barra = { Barra(Pestana.AJUSTES) },
+                onCategorias = { nav.navigate(CATEGORIAS) },
+                onRespaldo = { nav.navigate(RESPALDO) },
+                onApariencia = { nav.navigate(APARIENCIA) },
+            )
+        }
+        composable(
+            "$MOVIMIENTO/{id}?fecha={fecha}",
+            conId + navArgument("fecha") { type = NavType.StringType; nullable = true },
+        ) { entrada ->
+            FormularioMovimiento(
+                id = entrada.arguments?.getLong("id") ?: 0,
+                fechaInicial = entrada.arguments?.getString("fecha"),
+                datos = datos,
+                viewModel = viewModel(factory = fabrica),
+                onNuevaCuenta = { nav.navigate("$EDITAR_CUENTA/0") },
+                onVolver = { volver(entrada) },
+            )
+        }
+        composable("$EDITAR_CUENTA/{id}", conId) { entrada ->
+            FormularioCuenta(entrada.arguments?.getLong("id") ?: 0, viewModel(factory = fabrica)) { volver(entrada) }
+        }
+        composable("$DETALLE_CUENTA/{id}", conId) { entrada ->
+            PantallaDetalleCuenta(
+                viewModel(factory = fabrica),
+                onEditar = { id -> nav.navigate("$EDITAR_CUENTA/$id") },
+                onAbrir = { id -> nav.navigate("$MOVIMIENTO/$id") },
+                onVolver = { volver(entrada) },
+            )
+        }
+        composable(CATEGORIAS) { entrada -> PantallaCategorias(viewModel(factory = fabrica)) { volver(entrada) } }
+        composable(RESPALDO) { entrada -> PantallaRespaldo(viewModel(factory = fabrica)) { volver(entrada) } }
+        composable(APARIENCIA) { entrada -> PantallaApariencia(ajustes) { volver(entrada) } }
     }
 }
 

@@ -9,6 +9,8 @@ enum class TipoCategoria { GASTO, INGRESO }
 
 enum class TipoMovimiento { GASTO, INGRESO, TRANSFERENCIA, AJUSTE }
 
+enum class Tema { SISTEMA, CLARO, OSCURO }
+
 data class GrupoCuenta(
     val nombre: String,
     val orden: Long = 0,

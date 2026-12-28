@@ -1,5 +1,6 @@
 package com.miguel.gastos.android.viewmodel
 
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miguel.gastos.android.Datos
@@ -9,6 +10,8 @@ import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Cuenta
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Tema
+import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.respaldo.RespaldoLeido
 import com.miguel.gastos.service.Periodo
 import com.miguel.gastos.service.Totales
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.LocalDate
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -28,6 +32,8 @@ fun fabricaViewModels(datos: Datos) = viewModelFactory {
     initializer { CategoriasViewModel(datos) }
     initializer { FormularioMovimientoViewModel(datos) }
     initializer { RespaldoViewModel(datos) }
+    initializer { DetalleCuentaViewModel(datos, checkNotNull(createSavedStateHandle()["id"])) }
+    initializer { AjustesViewModel(datos) }
 }
 
 sealed interface EstadoInicio {
@@ -66,6 +72,9 @@ data class EstadoMovimientos(
     val moneda: String = "",
     val movimientos: List<Movimiento> = emptyList(),
     val totales: Totales = Totales(),
+    val porDia: Map<LocalDate, Totales> = emptyMap(),
+    val gastosPorCategoria: Map<Long, Long> = emptyMap(),
+    val ingresosPorCategoria: Map<Long, Long> = emptyMap(),
     val cuentas: Map<Long, Cuenta> = emptyMap(),
     val categorias: Map<Long, Categoria> = emptyMap(),
 )
@@ -85,6 +94,9 @@ class MovimientosViewModel(datos: Datos) : PantallaViewModel(datos) {
                         moneda = moneda,
                         movimientos = movimientos.listarEntre(p),
                         totales = resumen.totales(p, moneda),
+                        porDia = resumen.porDia(p, moneda),
+                        gastosPorCategoria = resumen.porCategoria(p, TipoCategoria.GASTO, moneda),
+                        ingresosPorCategoria = resumen.porCategoria(p, TipoCategoria.INGRESO, moneda),
                         cuentas = cuentas.listarTodas().associateBy { it.id },
                         categorias = categorias.listarTodas().associateBy { it.id },
                     )
@@ -94,6 +106,64 @@ class MovimientosViewModel(datos: Datos) : PantallaViewModel(datos) {
     }
 
     fun cambiarMes(meses: Int) = periodo.update { it.desplazarMeses(meses) }
+}
+
+data class EstadoDetalleCuenta(
+    val cuenta: Cuenta? = null,
+    val saldo: Long = 0,
+    val periodo: Periodo = Periodo.mesDe(Fechas.hoy()),
+    val movimientos: List<Movimiento> = emptyList(),
+    val cuentas: Map<Long, Cuenta> = emptyMap(),
+    val categorias: Map<Long, Categoria> = emptyMap(),
+)
+
+class DetalleCuentaViewModel(datos: Datos, private val cuentaId: Long) : PantallaViewModel(datos) {
+    private val periodo = MutableStateFlow(Periodo.mesDe(Fechas.hoy()))
+    private val _estado = MutableStateFlow(EstadoDetalleCuenta())
+    val estado = _estado.asStateFlow()
+
+    init {
+        intentar {
+            combine(periodo, datos.cambios) { p, _ -> p }.collectLatest { p ->
+                _estado.value = datos.leer {
+                    val todas = cuentas.listarTodas().associateBy { it.id }
+                    EstadoDetalleCuenta(
+                        cuenta = todas[cuentaId],
+                        saldo = saldos.saldos(Fechas.hoy())[cuentaId] ?: 0,
+                        periodo = p,
+                        movimientos = movimientos.listarPorCuenta(cuentaId, p),
+                        cuentas = todas,
+                        categorias = categorias.listarTodas().associateBy { it.id },
+                    )
+                }
+            }
+        }
+    }
+
+    fun cambiarMes(meses: Int) = periodo.update { it.desplazarMeses(meses) }
+
+    fun ajustarSaldo(saldoReal: Long) = escribir({ creado: Boolean ->
+        avisar(if (creado) "Saldo ajustado." else "El saldo ya era correcto.")
+    }) { movimientos.ajustarSaldo(cuentaId, saldoReal, Fechas.hoy(), Fechas.ahora()) }
+}
+
+data class Apariencia(val tema: Tema = Tema.SISTEMA, val acento: Int? = null)
+
+class AjustesViewModel(datos: Datos) : PantallaViewModel(datos) {
+    private val _apariencia = MutableStateFlow(Apariencia())
+    val apariencia = _apariencia.asStateFlow()
+
+    init {
+        intentar {
+            datos.cambios.collectLatest {
+                _apariencia.value = datos.leer { Apariencia(configuracion.tema, configuracion.acento) }
+            }
+        }
+    }
+
+    fun elegirTema(tema: Tema) = escribir { configuracion.tema = tema }
+
+    fun elegirAcento(tono: Int?) = escribir { configuracion.acento = tono }
 }
 
 data class EstadoCuentas(

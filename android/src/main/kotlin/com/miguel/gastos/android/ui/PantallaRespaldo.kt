@@ -24,7 +24,7 @@ import java.io.OutputStream
 
 /** Exportar y restaurar con el selector de archivos del sistema, sin permisos de almacenamiento. */
 @Composable
-fun PantallaRespaldo(viewModel: RespaldoViewModel, barra: @Composable () -> Unit) {
+fun PantallaRespaldo(viewModel: RespaldoViewModel, onVolver: () -> Unit) {
     val pendiente by viewModel.pendiente.collectAsStateWithLifecycle()
     val hayCopiaPrevia by viewModel.hayCopiaPrevia.collectAsStateWithLifecycle()
     val archivos = LocalContext.current.contentResolver
@@ -36,7 +36,7 @@ fun PantallaRespaldo(viewModel: RespaldoViewModel, barra: @Composable () -> Unit
         if (uri != null) viewModel.leer { archivos.openInputStream(uri) }
     }
 
-    Pantalla("Respaldo", viewModel, barraInferior = barra) { margen ->
+    Pantalla("Respaldo", viewModel, onVolver = onVolver) { margen ->
         Column(
             Modifier.fillMaxSize().padding(margen).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

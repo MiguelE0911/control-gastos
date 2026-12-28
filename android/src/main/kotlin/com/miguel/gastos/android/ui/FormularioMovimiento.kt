@@ -45,6 +45,7 @@ import kotlinx.datetime.number
 @Composable
 fun FormularioMovimiento(
     id: Long,
+    fechaInicial: String?,
     datos: Datos,
     viewModel: FormularioMovimientoViewModel,
     onNuevaCuenta: () -> Unit,
@@ -55,7 +56,7 @@ fun FormularioMovimiento(
 
     var cargado by rememberSaveable { mutableStateOf(id == 0L) }
     var tipo by rememberSaveable { mutableStateOf(TipoMovimiento.GASTO) }
-    var fechaTexto by rememberSaveable { mutableStateOf(Fechas.hoy().toString()) }
+    var fechaTexto by rememberSaveable { mutableStateOf(fechaInicial ?: Fechas.hoy().toString()) }
     var horaTexto by rememberSaveable { mutableStateOf<String?>(Fechas.ahora().toString()) }
     var monto by rememberSaveable { mutableStateOf("") }
     var cuentaId by rememberSaveable { mutableStateOf<Long?>(null) }
