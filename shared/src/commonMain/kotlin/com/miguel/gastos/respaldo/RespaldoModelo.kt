@@ -13,6 +13,9 @@ internal data class Respaldo(
     val configuracion: Map<String, String>,
     /** Los respaldos anteriores a la Fase 3 no lo traen. */
     val presupuestos: List<PresupuestoRespaldo> = emptyList(),
+    /** Los respaldos anteriores a la Fase 4 no traen recurrentes ni plantillas. */
+    val recurrentes: List<RecurrenteRespaldo> = emptyList(),
+    val plantillas: List<PlantillaRespaldo> = emptyList(),
 ) {
     companion object {
         const val VERSION_ACTUAL = 2
@@ -66,6 +69,7 @@ internal data class MovimientoRespaldo(
     val nota: String? = null,
     val descripcion: String? = null,
     val etiqueta: String? = null,
+    val recurrenteId: Long? = null,
 )
 
 @Serializable
@@ -74,6 +78,42 @@ internal data class PresupuestoRespaldo(
     val categoriaId: Long? = null,
     val montoCentavos: Long,
     val desdeMes: String,
+)
+
+@Serializable
+internal data class RecurrenteRespaldo(
+    val id: Long,
+    val tipo: String,
+    val montoCentavos: Long,
+    val cuentaId: Long,
+    val cuentaDestinoId: Long? = null,
+    val categoriaId: Long? = null,
+    val nota: String? = null,
+    val descripcion: String? = null,
+    val etiqueta: String? = null,
+    val frecuencia: String,
+    val intervalo: Int,
+    val fechaInicio: String,
+    val proximaFecha: String,
+    val fechaFin: String? = null,
+    val cuotasTotal: Int? = null,
+    val cuotasGeneradas: Int,
+    val activo: Boolean,
+)
+
+@Serializable
+internal data class PlantillaRespaldo(
+    val id: Long,
+    val nombre: String,
+    val tipo: String,
+    val montoCentavos: Long? = null,
+    val cuentaId: Long? = null,
+    val cuentaDestinoId: Long? = null,
+    val categoriaId: Long? = null,
+    val nota: String? = null,
+    val descripcion: String? = null,
+    val etiqueta: String? = null,
+    val orden: Long,
 )
 
 /** El archivo no es un respaldo válido. El mensaje indica el registro con el error. */

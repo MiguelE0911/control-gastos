@@ -84,6 +84,8 @@ private const val MOVIMIENTO = "movimiento"
 private const val EDITAR_CUENTA = "editar-cuenta"
 private const val DETALLE_CUENTA = "cuenta"
 private const val CATEGORIAS = "categorias"
+private const val RECURRENTES = "recurrentes"
+private const val PLANTILLAS = "plantillas"
 private const val RESPALDO = "respaldo"
 private const val IMPORTAR = "importar"
 private const val BUSCAR = "buscar"
@@ -169,6 +171,8 @@ private fun Navegacion(
                     Pestana.AJUSTES -> PantallaAjustes(
                         ajustes,
                         onCategorias = { nav.navigate(CATEGORIAS) },
+                        onRecurrentes = { nav.navigate(RECURRENTES) },
+                        onPlantillas = { nav.navigate(PLANTILLAS) },
                         onRespaldo = { nav.navigate(RESPALDO) },
                         onImportar = { nav.navigate(IMPORTAR) },
                         onApariencia = { nav.navigate(APARIENCIA) },
@@ -178,12 +182,13 @@ private fun Navegacion(
             }
         }
         composable(
-            "$MOVIMIENTO/{id}?fecha={fecha}",
-            conId + navArgument("fecha") { type = NavType.StringType; nullable = true },
+            "$MOVIMIENTO/{id}?fecha={fecha}&recurrente={recurrente}",
+            conId + listOf("fecha", "recurrente").map { navArgument(it) { type = NavType.StringType; nullable = true } },
         ) { entrada ->
             FormularioMovimiento(
                 id = entrada.arguments?.getLong("id") ?: 0,
                 fechaInicial = entrada.arguments?.getString("fecha"),
+                recurrenteId = entrada.arguments?.getString("recurrente")?.toLong(),
                 datos = datos,
                 viewModel = viewModel(factory = fabrica),
                 onNuevaCuenta = { nav.navigate("$EDITAR_CUENTA/0") },
@@ -202,6 +207,15 @@ private fun Navegacion(
             )
         }
         composable(CATEGORIAS) { entrada -> PantallaCategorias(viewModel(factory = fabrica)) { volver(entrada) } }
+        composable(RECURRENTES) { entrada ->
+            PantallaRecurrentes(
+                viewModel(factory = fabrica),
+                onNuevo = { nav.navigate("$MOVIMIENTO/0?recurrente=0") },
+                onEditar = { id -> nav.navigate("$MOVIMIENTO/0?recurrente=$id") },
+                onVolver = { volver(entrada) },
+            )
+        }
+        composable(PLANTILLAS) { entrada -> PantallaPlantillas(viewModel(factory = fabrica)) { volver(entrada) } }
         composable(RESPALDO) { entrada -> PantallaRespaldo(viewModel(factory = fabrica)) { volver(entrada) } }
         composable(IMPORTAR) { entrada -> PantallaImportar(viewModel(factory = fabrica)) { volver(entrada) } }
         composable(BUSCAR) { entrada -> PantallaBuscar(viewModel(factory = fabrica), ::abrir) { volver(entrada) } }

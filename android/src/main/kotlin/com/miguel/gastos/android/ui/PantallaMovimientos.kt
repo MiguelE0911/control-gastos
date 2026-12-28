@@ -205,7 +205,7 @@ fun FilaMovimiento(
         headlineContent = { Text(titulo) },
         supportingContent = {
             Text(
-                listOfNotNull(nombres, m.nota, m.etiqueta?.let { "#$it" }).joinToString(" · "),
+                listOfNotNull(nombres, m.nota, m.etiqueta?.let { "#$it" }, "↻".takeIf { m.recurrenteId != null }).joinToString(" · "),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

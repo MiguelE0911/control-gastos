@@ -1,0 +1,36 @@
+-- Esquema 2 -> 3: recurrentes y plantillas (Fase 4).
+CREATE TABLE recurrentes (
+  id INTEGER NOT NULL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  monto_centavos INTEGER NOT NULL,
+  cuenta_id INTEGER NOT NULL REFERENCES cuentas(id),
+  cuenta_destino_id INTEGER REFERENCES cuentas(id),
+  categoria_id INTEGER REFERENCES categorias(id),
+  nota TEXT,
+  descripcion TEXT,
+  etiqueta TEXT,
+  frecuencia TEXT NOT NULL,
+  intervalo INTEGER NOT NULL DEFAULT 1,
+  fecha_inicio TEXT NOT NULL,
+  proxima_fecha TEXT NOT NULL,
+  fecha_fin TEXT,
+  cuotas_total INTEGER,
+  cuotas_generadas INTEGER NOT NULL DEFAULT 0,
+  activo INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE plantillas (
+  id INTEGER NOT NULL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  monto_centavos INTEGER,
+  cuenta_id INTEGER REFERENCES cuentas(id),
+  cuenta_destino_id INTEGER REFERENCES cuentas(id),
+  categoria_id INTEGER REFERENCES categorias(id),
+  nota TEXT,
+  descripcion TEXT,
+  etiqueta TEXT,
+  orden INTEGER NOT NULL
+);
+
+ALTER TABLE movimientos ADD COLUMN recurrente_id INTEGER REFERENCES recurrentes(id);

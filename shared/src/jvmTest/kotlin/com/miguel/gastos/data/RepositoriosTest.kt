@@ -197,7 +197,7 @@ class RepositoriosTest {
 
     @Test
     fun lasClavesForaneasEstanActivas() {
-        assertFailsWith<SQLException> { bd.db.movimientoQueries.insertar(99, "AJUSTE", "2026-12-01", null, 1, 999, null, null, null, null, null) }
+        assertFailsWith<SQLException> { bd.db.movimientoQueries.insertar(99, "AJUSTE", "2026-12-01", null, 1, 999, null, null, null, null, null, null) }
     }
 
     @Test
@@ -205,16 +205,27 @@ class RepositoriosTest {
         val archivo = File.createTempFile("finanzas", ".db")
         try {
             val anterior = DriverFactory.enArchivo(archivo)
-            val grupo = BaseDatos(anterior).grupos.insertar(GrupoCuenta("Bancos"))
+            val bdAnterior = BaseDatos(anterior)
+            val grupo = bdAnterior.grupos.insertar(GrupoCuenta("Bancos"))
+            val cuenta = bdAnterior.cuentas.insertar(Cuenta(grupo, "Banco", "USD"))
+            bdAnterior.movimientos.ajustarSaldo(cuenta, 500, d.dia, LocalTime(8, 0))
             anterior.close()
             DriverManager.getConnection("jdbc:sqlite:$archivo").use { c ->
-                c.createStatement().use { it.executeUpdate("DROP TABLE presupuestos"); it.executeUpdate("PRAGMA user_version = 1") }
+                c.createStatement().use { s ->
+                    listOf(
+                        "ALTER TABLE movimientos DROP COLUMN recurrente_id", "DROP TABLE recurrentes", "DROP TABLE plantillas",
+                        "DROP TABLE presupuestos", "PRAGMA user_version = 1",
+                    ).forEach(s::executeUpdate)
+                }
             }
             val driver = DriverFactory.enArchivo(archivo)
             val migrada = BaseDatos(driver)
             assertEquals("Bancos", migrada.grupos.buscarPorId(grupo)?.nombre)
             migrada.presupuestos.definir(null, 100, "2026-12")
             assertEquals(1, migrada.presupuestos.vigentes("2026-12").size)
+            assertEquals(500, migrada.movimientos.listarTodos().single().montoCentavos)
+            assertTrue(migrada.recurrentes.listarTodos().isEmpty())
+            assertEquals(migrada.respaldo.exportarJson(), migrada.respaldo.run { restaurar(leer(exportarJson())); exportarJson() })
             driver.close()
         } finally {
             archivo.delete()

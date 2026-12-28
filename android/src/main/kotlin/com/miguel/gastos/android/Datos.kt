@@ -1,6 +1,8 @@
 package com.miguel.gastos.android
 
 import android.content.Context
+import android.util.Log
+import com.miguel.gastos.android.ui.Fechas
 import com.miguel.gastos.config.Config
 import com.miguel.gastos.data.AndroidDriverFactory
 import com.miguel.gastos.data.BaseDatos
@@ -31,6 +33,16 @@ class Datos(private val context: Context) {
         val resultado = leer(bloque)
         _cambios.update { it + 1 }
         return resultado
+    }
+
+    /** Registra los movimientos recurrentes pendientes hasta hoy y deja programada la tarea diaria si hace falta. */
+    suspend fun registrarRecurrentes() {
+        val resultado = leer { recurrentes.generarPendientes(Fechas.hoy()) }
+        resultado.pausados.forEach { Log.w("Finanzas", "Repetición pausada: $it") }
+        if (resultado.generados > 0 || resultado.pausados.isNotEmpty()) _cambios.update { it + 1 }
+        // Los datos ya están guardados; sin la tarea diaria, lo pendiente se registra al abrir la app.
+        if (resultado.quedanActivos) runCatching { TareaRecurrentes.programar(context) }
+            .onFailure { Log.w("Finanzas", "No se programó la tarea diaria", it) }
     }
 
     suspend fun copiarBaseDatos(salida: OutputStream) = leer {

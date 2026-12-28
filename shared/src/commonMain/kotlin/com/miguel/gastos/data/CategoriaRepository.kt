@@ -44,6 +44,10 @@ class CategoriaRepository(private val db: GastosDatabase) {
     fun eliminar(id: Long) = db.transaction {
         exigir(!tieneMovimientos(id)) { "La categoría tiene movimientos; solo se puede archivar." }
         exigir(subcategoriasDe(id).isEmpty()) { "La categoría tiene subcategorías; elimínalas antes o archívala." }
+        exigir(db.recurrenteQueries.listar().executeAsList().none { it.categoria_id == id }) {
+            "La categoría tiene movimientos recurrentes; elimínalos antes."
+        }
+        db.plantillaQueries.quitarCategoria(id)
         db.presupuestoQueries.eliminarDeCategoria(id)
         consultas.eliminar(id)
     }
@@ -62,6 +66,8 @@ class CategoriaRepository(private val db: GastosDatabase) {
             "Fusiona antes las subcategorías de \"${origen.nombre}\"."
         }
         db.movimientoQueries.cambiarCategoria(destinoId, origenId)
+        db.recurrenteQueries.cambiarCategoria(destinoId, origenId)
+        db.plantillaQueries.cambiarCategoria(destinoId, origenId)
         val destinoConPresupuesto = db.presupuestoQueries.listar().executeAsList().any { it.categoria_id == destinoId }
         if (destino.padreId == null && !destinoConPresupuesto) db.presupuestoQueries.cambiarCategoria(destinoId, origenId)
         else db.presupuestoQueries.eliminarDeCategoria(origenId)

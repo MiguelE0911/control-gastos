@@ -1,0 +1,49 @@
+CREATE TABLE plantillas (
+  id INTEGER NOT NULL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  monto_centavos INTEGER,
+  cuenta_id INTEGER REFERENCES cuentas(id),
+  cuenta_destino_id INTEGER REFERENCES cuentas(id),
+  categoria_id INTEGER REFERENCES categorias(id),
+  nota TEXT,
+  descripcion TEXT,
+  etiqueta TEXT,
+  orden INTEGER NOT NULL
+);
+
+insertar:
+INSERT INTO plantillas (id, nombre, tipo, monto_centavos, cuenta_id, cuenta_destino_id, categoria_id, nota, descripcion,
+  etiqueta, orden)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM plantillas;
+
+siguienteOrden:
+SELECT coalesce(max(orden), -1) + 1 FROM plantillas;
+
+listar:
+SELECT * FROM plantillas ORDER BY orden, id;
+
+renombrar:
+UPDATE plantillas SET nombre = ? WHERE id = ?;
+
+actualizarOrden:
+UPDATE plantillas SET orden = ? WHERE id = ?;
+
+cambiarCategoria:
+UPDATE plantillas SET categoria_id = :destino WHERE categoria_id = :origen;
+
+-- Una plantilla sigue siendo útil aunque pierda la cuenta o la categoría.
+quitarCuenta:
+UPDATE plantillas SET cuenta_id = nullif(cuenta_id, :cuenta), cuenta_destino_id = nullif(cuenta_destino_id, :cuenta);
+
+quitarCategoria:
+UPDATE plantillas SET categoria_id = NULL WHERE categoria_id = ?;
+
+eliminar:
+DELETE FROM plantillas WHERE id = ?;
+
+eliminarTodas:
+DELETE FROM plantillas;

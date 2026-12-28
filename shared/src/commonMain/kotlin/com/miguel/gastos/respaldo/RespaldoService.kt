@@ -7,11 +7,15 @@ import com.miguel.gastos.db.GastosDatabase
 import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Comportamiento
 import com.miguel.gastos.model.Cuenta
+import com.miguel.gastos.model.Frecuencia
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Plantilla
 import com.miguel.gastos.model.Presupuesto
+import com.miguel.gastos.model.Recurrente
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.model.TipoMovimiento
+import com.miguel.gastos.service.ReglasRecurrente
 import com.miguel.gastos.service.ValidadorMovimiento
 import com.miguel.gastos.util.Dinero
 import kotlinx.datetime.LocalDate
@@ -28,6 +32,8 @@ class RespaldoLeido internal constructor(
     internal val movimientos: List<Movimiento>,
     internal val configuracion: Map<String, String>,
     internal val presupuestos: List<Presupuesto> = emptyList(),
+    internal val recurrentes: List<Recurrente> = emptyList(),
+    internal val plantillas: List<Plantilla> = emptyList(),
 ) {
     val numeroCuentas: Int get() = cuentas.size
     val numeroMovimientos: Int get() = movimientos.size
@@ -66,11 +72,25 @@ class RespaldoService(private val db: GastosDatabase) {
                     MovimientoRespaldo(
                         it.id, it.tipo.name, it.fecha.toString(), it.hora?.aTextoCompleto(), it.montoCentavos,
                         it.cuentaId, it.cuentaDestinoId, it.categoriaId, it.nota, it.descripcion, it.etiqueta,
+                        it.recurrenteId,
                     )
                 },
                 configuracion = db.configuracionQueries.listar().executeAsList().associate { it.clave to it.valor },
                 presupuestos = db.presupuestoQueries.listar().executeAsList().map {
                     PresupuestoRespaldo(it.id, it.categoria_id, it.monto_centavos, it.desde_mes)
+                },
+                recurrentes = db.recurrenteQueries.listar().executeAsList().map {
+                    RecurrenteRespaldo(
+                        it.id, it.tipo, it.monto_centavos, it.cuenta_id, it.cuenta_destino_id, it.categoria_id, it.nota,
+                        it.descripcion, it.etiqueta, it.frecuencia, it.intervalo.toInt(), it.fecha_inicio, it.proxima_fecha,
+                        it.fecha_fin, it.cuotas_total?.toInt(), it.cuotas_generadas.toInt(), it.activo == 1L,
+                    )
+                },
+                plantillas = db.plantillaQueries.listar().executeAsList().map {
+                    PlantillaRespaldo(
+                        it.id, it.nombre, it.tipo, it.monto_centavos, it.cuenta_id, it.cuenta_destino_id, it.categoria_id,
+                        it.nota, it.descripcion, it.etiqueta, it.orden,
+                    )
                 },
             )
         }
@@ -125,6 +145,8 @@ class RespaldoService(private val db: GastosDatabase) {
     /** Reemplaza todos los datos por los del respaldo, en una sola transacción. */
     fun restaurar(respaldo: RespaldoLeido) = db.transaction {
         db.movimientoQueries.eliminarTodos()
+        db.recurrenteQueries.eliminarTodos()
+        db.plantillaQueries.eliminarTodas()
         db.presupuestoQueries.eliminarTodos()
         db.categoriaQueries.eliminarSubcategorias()
         db.categoriaQueries.eliminarTodas()
@@ -135,6 +157,8 @@ class RespaldoService(private val db: GastosDatabase) {
         respaldo.grupos.forEach { db.insertarFila(it, it.id) }
         respaldo.cuentas.forEach { db.insertarFila(it, it.id) }
         respaldo.categorias.sortedBy { it.padreId != null }.forEach { db.insertarFila(it, it.id) }
+        respaldo.recurrentes.forEach { db.insertarFila(it, it.id) }
+        respaldo.plantillas.forEach { db.insertarFila(it, it.id) }
         respaldo.movimientos.forEach { db.insertarFila(it, it.id) }
         respaldo.presupuestos.forEach { db.presupuestoQueries.insertar(it.id, it.categoriaId, it.montoCentavos, it.desdeMes) }
         respaldo.configuracion.forEach { (clave, valor) -> db.configuracionQueries.guardar(clave, valor) }
@@ -188,7 +212,48 @@ class RespaldoService(private val db: GastosDatabase) {
         }
 
         val cuentaPorId = cuentas.associateBy { it.id }
+        val recurrentes = r.recurrentes.mapIndexed { i, c ->
+            fun fecha(texto: String) = analizar("Recurrente", i, "fecha inválida '$texto'.") { LocalDate.parse(texto) }
+            val regla = Recurrente(
+                movimiento = Movimiento(
+                    enumerado(c.tipo, "Recurrente", i), fecha(c.fechaInicio), c.montoCentavos, c.cuentaId, null,
+                    c.cuentaDestinoId, c.categoriaId, c.nota, c.descripcion, c.etiqueta,
+                ),
+                frecuencia = enumerado<Frecuencia>(c.frecuencia, "Recurrente", i),
+                intervalo = c.intervalo,
+                proximaFecha = fecha(c.proximaFecha),
+                fechaFin = c.fechaFin?.let(::fecha),
+                cuotasTotal = c.cuotasTotal,
+                cuotasGeneradas = c.cuotasGeneradas,
+                activo = c.activo,
+                id = c.id,
+            )
+            val error = ReglasRecurrente.validar(regla) ?: ValidadorMovimiento.validar(
+                regla.movimiento, cuentaPorId[c.cuentaId], c.cuentaDestinoId?.let(cuentaPorId::get),
+                c.categoriaId?.let(categoriaPorId::get), permitirArchivadas = true,
+            )
+            if (error != null) fallar("Recurrente", i, error)
+            regla
+        }
+        sinRepetidos("Recurrente", recurrentes) { it.id }
+        val idsRecurrente = recurrentes.map { it.id }.toSet()
+
+        val plantillas = r.plantillas.mapIndexed { i, p ->
+            exigir(p.nombre.isNotBlank(), "Plantilla", i, "falta el nombre.")
+            exigir(
+                listOfNotNull(p.cuentaId, p.cuentaDestinoId).all { it in cuentaPorId } &&
+                    (p.categoriaId == null || p.categoriaId in categoriaPorId),
+                "Plantilla", i, "usa una cuenta o categoría que no existe.",
+            )
+            Plantilla(
+                p.nombre, enumerado(p.tipo, "Plantilla", i), p.montoCentavos, p.cuentaId, p.cuentaDestinoId, p.categoriaId,
+                p.nota, p.descripcion, p.etiqueta, p.orden, p.id,
+            )
+        }
+        sinRepetidos("Plantilla", plantillas) { it.id }
+
         val movimientos = r.movimientos.mapIndexed { i, m ->
+            exigir(m.recurrenteId == null || m.recurrenteId in idsRecurrente, "Movimiento", i, "su regla recurrente no existe.")
             val movimiento = Movimiento(
                 tipo = enumerado(m.tipo, "Movimiento", i),
                 fecha = analizar("Movimiento", i, "fecha inválida '${m.fecha}'.") { LocalDate.parse(m.fecha) },
@@ -201,6 +266,7 @@ class RespaldoService(private val db: GastosDatabase) {
                 descripcion = m.descripcion,
                 etiqueta = m.etiqueta,
                 id = m.id,
+                recurrenteId = m.recurrenteId,
             )
             val error = ValidadorMovimiento.validar(
                 movimiento = movimiento,
@@ -227,7 +293,7 @@ class RespaldoService(private val db: GastosDatabase) {
         sinRepetidos("Presupuesto", presupuestos) { it.id }
         sinRepetidos("Presupuesto", presupuestos) { it.categoriaId to it.desdeMes }
 
-        return RespaldoLeido(grupos, cuentas, categorias, movimientos, r.configuracion, presupuestos)
+        return RespaldoLeido(grupos, cuentas, categorias, movimientos, r.configuracion, presupuestos, recurrentes, plantillas)
     }
 
     // ---------------------------------------------------------------- Auxiliares

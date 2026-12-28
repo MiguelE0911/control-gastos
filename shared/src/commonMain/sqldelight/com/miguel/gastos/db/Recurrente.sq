@@ -1,0 +1,48 @@
+CREATE TABLE recurrentes (
+  id INTEGER NOT NULL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  monto_centavos INTEGER NOT NULL,
+  cuenta_id INTEGER NOT NULL REFERENCES cuentas(id),
+  cuenta_destino_id INTEGER REFERENCES cuentas(id),
+  categoria_id INTEGER REFERENCES categorias(id),
+  nota TEXT,
+  descripcion TEXT,
+  etiqueta TEXT,
+  frecuencia TEXT NOT NULL,
+  intervalo INTEGER NOT NULL DEFAULT 1,
+  fecha_inicio TEXT NOT NULL,
+  proxima_fecha TEXT NOT NULL,
+  fecha_fin TEXT,
+  cuotas_total INTEGER,
+  cuotas_generadas INTEGER NOT NULL DEFAULT 0,
+  activo INTEGER NOT NULL DEFAULT 1
+);
+
+insertar:
+INSERT INTO recurrentes (id, tipo, monto_centavos, cuenta_id, cuenta_destino_id, categoria_id, nota,
+  descripcion, etiqueta, frecuencia, intervalo, fecha_inicio, proxima_fecha, fecha_fin, cuotas_total, cuotas_generadas, activo)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+actualizar:
+UPDATE recurrentes SET tipo = ?, monto_centavos = ?, cuenta_id = ?, cuenta_destino_id = ?, categoria_id = ?, nota = ?,
+  descripcion = ?, etiqueta = ?, frecuencia = ?, intervalo = ?, fecha_inicio = ?, proxima_fecha = ?, fecha_fin = ?,
+  cuotas_total = ?, cuotas_generadas = ?, activo = ?
+WHERE id = ?;
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM recurrentes;
+
+listar:
+SELECT * FROM recurrentes ORDER BY activo DESC, proxima_fecha, id;
+
+desvincularMovimientos:
+UPDATE movimientos SET recurrente_id = NULL WHERE recurrente_id = ?;
+
+cambiarCategoria:
+UPDATE recurrentes SET categoria_id = :destino WHERE categoria_id = :origen;
+
+eliminar:
+DELETE FROM recurrentes WHERE id = ?;
+
+eliminarTodos:
+DELETE FROM recurrentes;

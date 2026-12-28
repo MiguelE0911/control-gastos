@@ -42,6 +42,10 @@ class CuentaRepository(private val db: GastosDatabase) {
 
     fun eliminar(id: Long) = db.transaction {
         exigir(!tieneMovimientos(id)) { "La cuenta tiene movimientos; solo se puede archivar." }
+        exigir(db.recurrenteQueries.listar().executeAsList().none { it.cuenta_id == id || it.cuenta_destino_id == id }) {
+            "La cuenta tiene movimientos recurrentes; elimínalos antes."
+        }
+        db.plantillaQueries.quitarCuenta(id)
         consultas.eliminar(id)
     }
 

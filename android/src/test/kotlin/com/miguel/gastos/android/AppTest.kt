@@ -22,6 +22,7 @@ import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Cuenta
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Plantilla
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.model.TipoMovimiento
 import kotlinx.coroutines.runBlocking
@@ -213,6 +214,37 @@ class AppTest {
         pantalla.runOnUiThread { atras.onBackPressed() }
         pantalla.waitUntilDoesNotExist(hasText("Color de acento"), 5_000)
         pantalla.onNodeWithText("Tema y colores").assertExists()
+    }
+
+    @Test
+    fun usarUnaPlantillaYRepetirElMovimiento() {
+        val datos = conMovimientos("Banco")
+        runBlocking {
+            datos.escribir {
+                val cuenta = cuentas.listarTodas().single().id
+                val comida = categorias.listarTodas().single().id
+                plantillas.insertar(Plantilla("Almuerzo", TipoMovimiento.GASTO, 350, cuenta, categoriaId = comida, nota = "Menú"))
+            }
+        }
+        tocarIcono("Agregar movimiento")
+        tocar("Almuerzo")
+        pantalla.waitUntilAtLeastOneExists(hasText("3.50"), 5_000)
+        pantalla.onNodeWithText("No se repite").performScrollTo().performClick()
+        tocar("Cada mes")
+        pantalla.waitUntilAtLeastOneExists(hasText("Cuotas"), 5_000)
+        pantalla.onNodeWithText("Cuotas").performScrollTo().performClick()
+        pantalla.waitUntilAtLeastOneExists(hasText("Número de cuotas"), 5_000)
+        pantalla.onNodeWithText("Número de cuotas").performScrollTo().performTextInput("3")
+        pantalla.onNodeWithText("Guardar").performScrollTo().performClick()
+
+        // La primera cuota se registra al guardar.
+        pantalla.waitUntilAtLeastOneExists(hasText("Menú (1/3)", substring = true), 5_000)
+        tocar("Ajustes")
+        tocar("Recurrentes y cuotas")
+        pantalla.waitUntilAtLeastOneExists(hasText("1 de 3 cuotas", substring = true), 5_000)
+        tocar("Menú")
+        pantalla.waitUntilAtLeastOneExists(hasText("Editar repetición"), 5_000)
+        pantalla.waitUntilAtLeastOneExists(hasText("Próxima fecha", substring = true), 5_000)
     }
 
     private fun archivarYSeguir(vararg cuentas: String) {

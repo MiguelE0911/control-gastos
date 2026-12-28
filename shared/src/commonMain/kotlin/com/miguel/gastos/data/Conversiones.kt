@@ -5,11 +5,16 @@ import com.miguel.gastos.db.Cuentas
 import com.miguel.gastos.db.GastosDatabase
 import com.miguel.gastos.db.Grupos_cuenta
 import com.miguel.gastos.db.Movimientos
+import com.miguel.gastos.db.Plantillas
+import com.miguel.gastos.db.Recurrentes
 import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Comportamiento
 import com.miguel.gastos.model.Cuenta
+import com.miguel.gastos.model.Frecuencia
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Plantilla
+import com.miguel.gastos.model.Recurrente
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.model.TipoMovimiento
 import kotlinx.datetime.LocalDate
@@ -56,6 +61,7 @@ internal fun Movimientos.aModelo() = Movimiento(
     descripcion = descripcion,
     etiqueta = etiqueta,
     id = id,
+    recurrenteId = recurrente_id,
 )
 
 // Inserciones con id explícito, compartidas por los repositorios y la restauración de respaldos.
@@ -73,5 +79,45 @@ internal fun GastosDatabase.insertarFila(c: Categoria, id: Long) =
 
 internal fun GastosDatabase.insertarFila(m: Movimiento, id: Long) = movimientoQueries.insertar(
     id, m.tipo.name, m.fecha.toString(), m.hora?.aTextoCompleto(), m.montoCentavos, m.cuentaId, m.cuentaDestinoId,
-    m.categoriaId, m.nota, m.descripcion, m.etiqueta,
+    m.categoriaId, m.nota, m.descripcion, m.etiqueta, m.recurrenteId,
+)
+
+internal fun Recurrentes.aModelo() = Recurrente(
+    movimiento = Movimiento(
+        tipo = TipoMovimiento.valueOf(tipo),
+        fecha = LocalDate.parse(fecha_inicio),
+        montoCentavos = monto_centavos,
+        cuentaId = cuenta_id,
+        cuentaDestinoId = cuenta_destino_id,
+        categoriaId = categoria_id,
+        nota = nota,
+        descripcion = descripcion,
+        etiqueta = etiqueta,
+    ),
+    frecuencia = Frecuencia.valueOf(frecuencia),
+    intervalo = intervalo.toInt(),
+    proximaFecha = LocalDate.parse(proxima_fecha),
+    fechaFin = fecha_fin?.let(LocalDate::parse),
+    cuotasTotal = cuotas_total?.toInt(),
+    cuotasGeneradas = cuotas_generadas.toInt(),
+    activo = activo == 1L,
+    id = id,
+)
+
+internal fun GastosDatabase.insertarFila(r: Recurrente, id: Long) = with(r.movimiento) {
+    recurrenteQueries.insertar(
+        id, tipo.name, montoCentavos, cuentaId, cuentaDestinoId, categoriaId, nota, descripcion, etiqueta,
+        r.frecuencia.name, r.intervalo.toLong(), fecha.toString(), r.proximaFecha.toString(), r.fechaFin?.toString(),
+        r.cuotasTotal?.toLong(), r.cuotasGeneradas.toLong(), r.activo.aLong(),
+    )
+}
+
+internal fun Plantillas.aModelo() = Plantilla(
+    nombre, TipoMovimiento.valueOf(tipo), monto_centavos, cuenta_id, cuenta_destino_id, categoria_id, nota, descripcion,
+    etiqueta, orden, id,
+)
+
+internal fun GastosDatabase.insertarFila(p: Plantilla, id: Long) = plantillaQueries.insertar(
+    id, p.nombre, p.tipo.name, p.montoCentavos, p.cuentaId, p.cuentaDestinoId, p.categoriaId, p.nota, p.descripcion,
+    p.etiqueta, p.orden,
 )

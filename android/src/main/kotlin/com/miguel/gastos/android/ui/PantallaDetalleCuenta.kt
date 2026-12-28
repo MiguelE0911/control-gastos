@@ -56,6 +56,25 @@ fun PantallaDetalleCuenta(
                 Text("Saldo", style = MaterialTheme.typography.labelLarge)
                 Text(Dinero.formatear(estado.saldo, cuenta.moneda), style = MaterialTheme.typography.headlineMedium)
                 cuenta.nota?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                estado.tarjeta?.let { t ->
+                    fun monto(centavos: Long) = Dinero.formatear(centavos, cuenta.moneda)
+                    Text(
+                        "Ciclo actual: ${Fechas.formatear(t.ciclo.desde)} al ${Fechas.formatear(t.ciclo.hasta)}",
+                        Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text("Gastado en el ciclo: ${monto(t.gastoCiclo)}")
+                    val limite = t.fechaPago
+                    val vencido = t.porPagar > 0 && limite != null && Fechas.hoy() > limite
+                    Text(
+                        when {
+                            t.porPagar == 0L -> "Nada por pagar del último corte"
+                            limite == null -> "Por pagar del último corte: ${monto(t.porPagar)}"
+                            vencido -> "Pago vencido desde el ${Fechas.formatear(limite)}: ${monto(t.porPagar)}"
+                            else -> "Por pagar antes del ${Fechas.formatear(limite)}: ${monto(t.porPagar)}"
+                        },
+                        color = if (vencido) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 if (!cuenta.archivada) {
                     OutlinedButton(onClick = { ajustando = true }, Modifier.padding(top = 8.dp)) { Text("Ajustar saldo") }
                 }

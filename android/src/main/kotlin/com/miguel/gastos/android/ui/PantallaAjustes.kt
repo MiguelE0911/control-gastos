@@ -38,6 +38,8 @@ import com.miguel.gastos.model.Tema
 fun PantallaAjustes(
     viewModel: AjustesViewModel,
     onCategorias: () -> Unit,
+    onRecurrentes: () -> Unit,
+    onPlantillas: () -> Unit,
     onRespaldo: () -> Unit,
     onImportar: () -> Unit,
     onApariencia: () -> Unit,
@@ -51,6 +53,8 @@ fun PantallaAjustes(
     }
     Column(Modifier.fillMaxSize().padding(margen).verticalScroll(rememberScrollState())) {
         Entrada("Categorías", "Crear, ordenar, archivar y fusionar", onCategorias)
+        Entrada("Recurrentes y cuotas", "Lo que se registra solo cada cierto tiempo", onRecurrentes)
+        Entrada("Plantillas", "Movimientos frecuentes para rellenar con un toque", onPlantillas)
         Entrada("Respaldo", avisoRespaldo, onRespaldo)
         Entrada("Importar desde Money Manager", "Traer tu historial desde un archivo .xlsx", onImportar)
         Entrada("Tema y colores", "Claro, oscuro y color de acento", onApariencia)

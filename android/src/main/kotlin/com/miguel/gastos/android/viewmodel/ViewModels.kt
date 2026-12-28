@@ -13,9 +13,12 @@ import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Cuenta
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Plantilla
+import com.miguel.gastos.model.Recurrente
 import com.miguel.gastos.model.Tema
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.respaldo.RespaldoLeido
+import com.miguel.gastos.service.CicloTarjeta
 import com.miguel.gastos.service.Periodo
 import com.miguel.gastos.service.Totales
 import kotlinx.coroutines.CancellationException
@@ -40,6 +43,8 @@ fun fabricaViewModels(datos: Datos, respaldo: RespaldoAutomatico) = viewModelFac
     initializer { ImportarViewModel(datos) }
     initializer { BuscarViewModel(datos) }
     initializer { EstadisticasViewModel(datos) }
+    initializer { RecurrentesViewModel(datos) }
+    initializer { PlantillasViewModel(datos) }
 }
 
 sealed interface EstadoInicio {
@@ -123,6 +128,7 @@ data class EstadoDetalleCuenta(
     val movimientos: List<Movimiento> = emptyList(),
     val cuentas: Map<Long, Cuenta> = emptyMap(),
     val categorias: Map<Long, Categoria> = emptyMap(),
+    val tarjeta: CicloTarjeta? = null,
 )
 
 class DetalleCuentaViewModel(datos: Datos, private val cuentaId: Long) : PantallaViewModel(datos) {
@@ -140,6 +146,7 @@ class DetalleCuentaViewModel(datos: Datos, private val cuentaId: Long) : Pantall
                         saldo = saldos.saldos(Fechas.hoy())[cuentaId] ?: 0,
                         periodo = p,
                         movimientos = movimientos.listarPorCuenta(cuentaId, p),
+                        tarjeta = todas[cuentaId]?.let { tarjetas.ciclo(it, Fechas.hoy()) },
                         cuentas = todas,
                         categorias = categorias.listarTodas().associateBy { it.id },
                     )
@@ -224,6 +231,7 @@ data class EstadoFormulario(
     val categorias: List<Categoria> = emptyList(),
     val etiquetas: List<String> = emptyList(),
     val cargado: Boolean = false,
+    val plantillas: List<Plantilla> = emptyList(),
 )
 
 class FormularioMovimientoViewModel(datos: Datos) : PantallaViewModel(datos) {
@@ -234,7 +242,7 @@ class FormularioMovimientoViewModel(datos: Datos) : PantallaViewModel(datos) {
         intentar {
             datos.cambios.collectLatest {
                 _estado.value = datos.leer {
-                    EstadoFormulario(cuentas.listarTodas(), categorias.listarTodas(), movimientos.etiquetas(), true)
+                    EstadoFormulario(cuentas.listarTodas(), categorias.listarTodas(), movimientos.etiquetas(), true, plantillas.listarTodas())
                 }
             }
         }
@@ -243,6 +251,18 @@ class FormularioMovimientoViewModel(datos: Datos) : PantallaViewModel(datos) {
     fun guardar(movimiento: Movimiento, alTerminar: () -> Unit) = escribir({ _: Unit -> alTerminar() }) {
         if (movimiento.id == 0L) movimientos.insertar(movimiento) else movimientos.actualizar(movimiento)
     }
+
+    /** Guarda la regla y registra enseguida lo que ya corresponda. */
+    fun guardarRecurrente(regla: Recurrente, alTerminar: () -> Unit) = intentar {
+        datos.escribir { if (regla.id == 0L) recurrentes.insertar(regla) else recurrentes.actualizar(regla) }
+        datos.registrarRecurrentes()
+        alTerminar()
+    }
+
+    fun guardarPlantilla(plantilla: Plantilla, alTerminar: () -> Unit) = escribir({ _: Long ->
+        alTerminar()
+        avisar("Plantilla guardada.")
+    }) { plantillas.insertar(plantilla) }
 
     fun eliminar(id: Long, alTerminar: () -> Unit) =
         escribir({ _: Unit -> alTerminar() }) { movimientos.eliminar(id) }

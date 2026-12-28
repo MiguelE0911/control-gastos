@@ -9,7 +9,8 @@ CREATE TABLE movimientos (
   categoria_id INTEGER REFERENCES categorias(id),
   nota TEXT,
   descripcion TEXT,
-  etiqueta TEXT
+  etiqueta TEXT,
+  recurrente_id INTEGER REFERENCES recurrentes(id)
 );
 
 CREATE INDEX movimientos_fecha ON movimientos(fecha);
@@ -20,8 +21,8 @@ CREATE INDEX movimientos_etiqueta ON movimientos(etiqueta, fecha);
 
 insertar:
 INSERT INTO movimientos (id, tipo, fecha, hora, monto_centavos, cuenta_id, cuenta_destino_id, categoria_id,
-  nota, descripcion, etiqueta)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  nota, descripcion, etiqueta, recurrente_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 siguienteId:
 SELECT coalesce(max(id), 0) + 1 FROM movimientos;

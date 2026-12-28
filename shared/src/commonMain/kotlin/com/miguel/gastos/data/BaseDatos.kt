@@ -10,6 +10,7 @@ import com.miguel.gastos.service.EstadisticaService
 import com.miguel.gastos.service.PresupuestoService
 import com.miguel.gastos.service.ResumenService
 import com.miguel.gastos.service.SaldoService
+import com.miguel.gastos.service.TarjetaService
 
 /** La BD fue creada por una versión más nueva de la app. */
 class VersionBaseDatosException(version: Long) : IllegalStateException(
@@ -36,6 +37,9 @@ class BaseDatos(private val driver: SqlDriver) {
     val presupuestos = PresupuestoRepository(db)
     val estadisticas = EstadisticaService(db)
     val avancePresupuestos = PresupuestoService(presupuestos, resumen)
+    val recurrentes = RecurrenteRepository(db)
+    val plantillas = PlantillaRepository(db)
+    val tarjetas = TarjetaService(db)
     val respaldo = RespaldoService(db)
     val buscador = BuscadorMovimientos(db)
     val importador = ImportadorMoneyManager(db)
