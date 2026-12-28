@@ -19,17 +19,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import com.miguel.gastos.android.R
 import com.miguel.gastos.util.Calculadora
 import com.miguel.gastos.util.Dinero
 
@@ -66,6 +70,11 @@ fun PantallaCalculadora(inicial: String, onResultado: (Long) -> Unit, onCerrar: 
     }
 
     Dialog(onDismissRequest = onCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val ventana = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            ventana?.setWindowAnimations(R.style.VentanaCompleta)
+            ventana?.setDimAmount(0f)
+        }
         Surface(Modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),

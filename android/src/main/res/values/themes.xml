@@ -2,4 +2,10 @@
 <resources>
     <!-- Fondo de la ventana mientras arranca la app; el resto lo dibuja Compose. -->
     <style name="Theme.Finanzas" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- Ventanas a pantalla completa: mismo movimiento que las pantallas (ver Animaciones.kt). -->
+    <style name="VentanaCompleta">
+        <item name="android:windowEnterAnimation">@anim/ventana_entrar</item>
+        <item name="android:windowExitAnimation">@anim/ventana_salir</item>
+    </style>
 </resources>

@@ -19,6 +19,8 @@ class RespaldoServiceTest {
         bd.movimientos.insertar(gasto(1_050, cafe).copy(hora = LocalTime(8, 0), nota = "Pan, \"queso\"\ny ñame 🧀"))
         listOf(ingreso(5_000), transferencia(2_000), ajuste(-300)).forEach(bd.movimientos::insertar)
         bd.configuracion.guardar("tema", "oscuro")
+        bd.presupuestos.definir(comida, 20_000, "2026-11")
+        bd.presupuestos.definir(null, 90_000, "2026-12")
     }
     private val original = d.bd.respaldo.exportarJson()
 
@@ -55,6 +57,7 @@ class RespaldoServiceTest {
         assertTrue(error("\"grupoId\": ${d.grupo}", "\"grupoId\": 99").startsWith("Cuenta 1"))
         assertTrue(error("\"padreId\": ${d.comida}", "\"padreId\": 99").startsWith("Categoría 3"))
         assertTrue(error("\"Efectivo\"", "\"Banco\"").contains("repetido"))
+        assertTrue(error("\"desdeMes\": \"2026-11\"", "\"desdeMes\": \"2026-13\"").startsWith("Presupuesto 1"))
         assertTrue(error("\"AJUSTE\"", "\"OTRO\"").contains("OTRO"))
         listOf("", "hola", "{}", "[]").forEach { texto ->
             assertFailsWith<FormatoRespaldoException>(texto) { d.bd.respaldo.leer(texto) }
@@ -69,6 +72,14 @@ class RespaldoServiceTest {
         val malo = RespaldoLeido(emptyList(), emptyList(), listOf(huerfana), emptyList(), emptyMap())
         assertFails { d.bd.respaldo.restaurar(malo) }
         assertEquals(original, d.bd.respaldo.exportarJson())
+    }
+
+    @Test
+    fun aceptaRespaldosSinPresupuestos() {
+        val anterior = original.replace(Regex(",\\s*\"presupuestos\": \\[.*?\\]", RegexOption.DOT_MATCHES_ALL), "")
+        assertTrue("presupuestos" !in anterior)
+        d.bd.respaldo.restaurar(d.bd.respaldo.leer(anterior))
+        assertTrue(d.bd.presupuestos.vigentes("2026-12").isEmpty())
     }
 
     @Test

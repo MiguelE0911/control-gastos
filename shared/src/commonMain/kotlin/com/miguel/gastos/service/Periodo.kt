@@ -9,6 +9,9 @@ import kotlinx.datetime.plus
 /** Rango de fechas con ambos extremos incluidos. */
 data class Periodo(val desde: LocalDate, val hasta: LocalDate) {
 
+    /** Mes de [desde] como `yyyy-MM`. */
+    val claveMes: String get() = desde.toString().take(7)
+
     /** Mes completo situado [meses] después (o antes, si es negativo) del mes de [desde]. */
     fun desplazarMeses(meses: Int): Periodo = mesDe(desde.plus(meses, DateTimeUnit.MONTH))
 

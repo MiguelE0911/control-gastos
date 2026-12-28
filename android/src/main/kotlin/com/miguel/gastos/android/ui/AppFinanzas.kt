@@ -1,6 +1,7 @@
 package com.miguel.gastos.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
@@ -56,6 +59,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.miguel.gastos.android.Datos
+import com.miguel.gastos.android.R
 import com.miguel.gastos.android.respaldo.RespaldoAutomatico
 import com.miguel.gastos.android.seguridad.Bloqueo
 import com.miguel.gastos.android.ui.theme.GastosTheme
@@ -67,8 +71,10 @@ import com.miguel.gastos.android.viewmodel.fabricaViewModels
 import com.miguel.gastos.model.Movimiento
 import com.miguel.gastos.model.TipoMovimiento
 
-private enum class Pestana(val titulo: String, val icono: ImageVector) {
+/** El icono es propio ([recurso]) cuando el paquete básico de Material no lo incluye. */
+private enum class Pestana(val titulo: String, val icono: ImageVector? = null, @param:DrawableRes val recurso: Int = 0) {
     MOVIMIENTOS("Movimientos", Icons.AutoMirrored.Filled.List),
+    ESTADISTICAS("Estadísticas", recurso = R.drawable.ic_estadisticas),
     CUENTAS("Cuentas", Icons.Filled.AccountBox),
     AJUSTES("Ajustes", Icons.Filled.Settings),
 }
@@ -133,6 +139,8 @@ private fun Navegacion(
         exitTransition = { Animaciones.quedarDebajo },
         popEnterTransition = { Animaciones.reaparecer },
         popExitTransition = { Animaciones.salir },
+        predictivePopEnterTransition = { Animaciones.reaparecer },
+        predictivePopExitTransition = { borde -> Animaciones.salirConGesto(borde) },
     ) {
         composable(INICIO) {
             if (sinCuentas) {
@@ -152,6 +160,7 @@ private fun Navegacion(
                         onBuscar = { nav.navigate(BUSCAR) },
                         onAbrir = ::abrir,
                     )
+                    Pestana.ESTADISTICAS -> PantallaEstadisticas(viewModel(factory = fabrica))
                     Pestana.CUENTAS -> PantallaCuentas(
                         viewModel(factory = fabrica),
                         onNueva = { nav.navigate("$EDITAR_CUENTA/0") },
@@ -221,7 +230,10 @@ private fun Pestanas(contenido: @Composable (Pestana) -> Unit) {
                 NavigationBarItem(
                     selected = it == actual,
                     onClick = { actual = it },
-                    icon = { Icon(it.icono, contentDescription = null) },
+                    icon = {
+                        if (it.icono != null) Icon(it.icono, contentDescription = null)
+                        else Icon(painterResource(it.recurso), contentDescription = null)
+                    },
                     label = { Text(it.titulo, maxLines = 1) },
                 )
             }
@@ -273,6 +285,8 @@ fun Pantalla(
         }
     }
     Scaffold(
+        // La sombra solo se ve al salir, y separa esta pantalla de la que queda debajo.
+        modifier = if (onVolver != null) Modifier.shadow(12.dp) else Modifier,
         topBar = {
             TopAppBar(
                 title = { Text(titulo) },

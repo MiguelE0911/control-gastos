@@ -29,6 +29,8 @@ class CategoriaRepository(private val db: GastosDatabase) {
         exigir(categoria.padreId == null || subcategoriasDe(categoria.id).isEmpty()) {
             "Una categoría con subcategorías no puede ser subcategoría de otra."
         }
+        // Una subcategoría no tiene presupuesto propio.
+        if (categoria.padreId != null) db.presupuestoQueries.eliminarDeCategoria(categoria.id)
         guardar(normalizar(categoria).copy(orden = anterior.orden, archivada = anterior.archivada))
     }
 
@@ -42,10 +44,14 @@ class CategoriaRepository(private val db: GastosDatabase) {
     fun eliminar(id: Long) = db.transaction {
         exigir(!tieneMovimientos(id)) { "La categoría tiene movimientos; solo se puede archivar." }
         exigir(subcategoriasDe(id).isEmpty()) { "La categoría tiene subcategorías; elimínalas antes o archívala." }
+        db.presupuestoQueries.eliminarDeCategoria(id)
         consultas.eliminar(id)
     }
 
-    /** Pasa los movimientos de [origenId] a [destinoId] y archiva la de origen. */
+    /**
+     * Pasa los movimientos de [origenId] a [destinoId] y archiva la de origen. Su presupuesto también pasa, salvo que
+     * la de destino ya tenga uno o sea una subcategoría.
+     */
     fun fusionar(origenId: Long, destinoId: Long) = db.transaction {
         val origen = existente(origenId)
         val destino = existente(destinoId)
@@ -56,6 +62,9 @@ class CategoriaRepository(private val db: GastosDatabase) {
             "Fusiona antes las subcategorías de \"${origen.nombre}\"."
         }
         db.movimientoQueries.cambiarCategoria(destinoId, origenId)
+        val destinoConPresupuesto = db.presupuestoQueries.listar().executeAsList().any { it.categoria_id == destinoId }
+        if (destino.padreId == null && !destinoConPresupuesto) db.presupuestoQueries.cambiarCategoria(destinoId, origenId)
+        else db.presupuestoQueries.eliminarDeCategoria(origenId)
         consultas.archivarConSubcategorias(origenId)
     }
 

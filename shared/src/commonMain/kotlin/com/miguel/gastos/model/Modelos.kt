@@ -58,3 +58,11 @@ data class Movimiento(
     val etiqueta: String? = null,
     val id: Long = 0,
 )
+
+/** Límite mensual de gasto desde [desdeMes] (`yyyy-MM`). Sin [categoriaId] se aplica a todo el gasto. */
+data class Presupuesto(
+    val categoriaId: Long?,
+    val montoCentavos: Long,
+    val desdeMes: String,
+    val id: Long = 0,
+)

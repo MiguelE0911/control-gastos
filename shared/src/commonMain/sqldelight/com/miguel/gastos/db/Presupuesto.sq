@@ -1,0 +1,33 @@
+-- Cada registro rige desde su mes hasta que otro de la misma categoría lo reemplaza. Un monto 0 lo termina.
+CREATE TABLE presupuestos (
+  id INTEGER NOT NULL PRIMARY KEY,
+  categoria_id INTEGER REFERENCES categorias(id),
+  monto_centavos INTEGER NOT NULL,
+  desde_mes TEXT NOT NULL
+);
+
+CREATE INDEX presupuestos_categoria ON presupuestos(categoria_id, desde_mes);
+
+insertar:
+INSERT INTO presupuestos (id, categoria_id, monto_centavos, desde_mes) VALUES (?, ?, ?, ?);
+
+siguienteId:
+SELECT coalesce(max(id), 0) + 1 FROM presupuestos;
+
+listar:
+SELECT * FROM presupuestos ORDER BY desde_mes, id;
+
+actualizarMonto:
+UPDATE presupuestos SET monto_centavos = ? WHERE id = ?;
+
+eliminar:
+DELETE FROM presupuestos WHERE id = ?;
+
+cambiarCategoria:
+UPDATE presupuestos SET categoria_id = :destino WHERE categoria_id = :origen;
+
+eliminarDeCategoria:
+DELETE FROM presupuestos WHERE categoria_id = ?;
+
+eliminarTodos:
+DELETE FROM presupuestos;

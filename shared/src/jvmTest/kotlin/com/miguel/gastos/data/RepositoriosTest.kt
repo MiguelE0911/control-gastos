@@ -201,6 +201,27 @@ class RepositoriosTest {
     }
 
     @Test
+    fun migraUnaBaseDelEsquema1SinPerderDatos() {
+        val archivo = File.createTempFile("finanzas", ".db")
+        try {
+            val anterior = DriverFactory.enArchivo(archivo)
+            val grupo = BaseDatos(anterior).grupos.insertar(GrupoCuenta("Bancos"))
+            anterior.close()
+            DriverManager.getConnection("jdbc:sqlite:$archivo").use { c ->
+                c.createStatement().use { it.executeUpdate("DROP TABLE presupuestos"); it.executeUpdate("PRAGMA user_version = 1") }
+            }
+            val driver = DriverFactory.enArchivo(archivo)
+            val migrada = BaseDatos(driver)
+            assertEquals("Bancos", migrada.grupos.buscarPorId(grupo)?.nombre)
+            migrada.presupuestos.definir(null, 100, "2026-12")
+            assertEquals(1, migrada.presupuestos.vigentes("2026-12").size)
+            driver.close()
+        } finally {
+            archivo.delete()
+        }
+    }
+
+    @Test
     fun noAbreUnaVersionMasNueva() {
         val archivo = File.createTempFile("finanzas", ".db")
         try {

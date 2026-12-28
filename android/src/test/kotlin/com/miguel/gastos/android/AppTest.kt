@@ -1,5 +1,6 @@
 package com.miguel.gastos.android
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -7,9 +8,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.miguel.gastos.android.respaldo.RespaldoAutomatico
 import com.miguel.gastos.android.seguridad.Bloqueo
@@ -22,6 +25,8 @@ import com.miguel.gastos.model.Movimiento
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.model.TipoMovimiento
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -166,6 +171,48 @@ class AppTest {
         tocar("Ajustes")
         tocar("Seguridad")
         pantalla.waitUntilAtLeastOneExists(hasText("Quitar contraseña"), 5_000)
+    }
+
+    @Test
+    fun recorreLasEstadisticas() {
+        val datos = conMovimientos("Banco", "Efectivo")
+        runBlocking { datos.escribir { presupuestos.definir(null, 1_100, Fechas.hoy().toString().take(7)) } }
+        tocar("Estadísticas")
+        pantalla.waitUntilAtLeastOneExists(hasText("Cierre estimado"), 5_000)
+        pantalla.onAllNodes(hasText("$10.00")).onFirst().assertExists()
+        tocar("Categorías")
+        tocar("Comida")
+        pantalla.waitUntilAtLeastOneExists(hasText("Mes anterior"), 5_000)
+        pantalla.onNodeWithText("Evolución").performScrollTo().performClick()
+        pantalla.waitUntilAtLeastOneExists(hasText("Mes a mes"), 5_000)
+        pantalla.onNodeWithText("Etiquetas").performScrollTo().performClick()
+        pantalla.waitUntilAtLeastOneExists(hasText("No hay movimientos con etiqueta en este mes."), 5_000)
+        pantalla.onNodeWithText("Presupuestos").performScrollTo().performClick()
+        pantalla.waitUntilAtLeastOneExists(hasText("Cerca del límite"), 5_000)
+        tocarIcono("Mes anterior")
+        pantalla.waitUntilDoesNotExist(hasText("Cerca del límite"), 5_000)
+    }
+
+    @Test
+    fun elGestoDeAtrasDesplazaLaPantallaSinEncogerla() {
+        abrir("Banco")
+        tocar("Ajustes")
+        tocar("Tema y colores")
+        pantalla.waitUntilAtLeastOneExists(hasText("Color de acento"), 5_000)
+        fun titulo() = pantalla.onNodeWithText("Color de acento").fetchSemanticsNode().boundsInWindow
+        val antes = titulo()
+        val atras = pantalla.activity.onBackPressedDispatcher
+        fun gesto(avance: Float) = BackEventCompat(0f, 0f, avance, BackEventCompat.EDGE_LEFT)
+
+        pantalla.runOnUiThread { atras.dispatchOnBackStarted(gesto(0f)) }
+        pantalla.runOnUiThread { atras.dispatchOnBackProgressed(gesto(0.25f)) }
+        pantalla.waitForIdle()
+        assertTrue("No se movió: ${titulo()}", titulo().left > antes.left + 100)
+        assertEquals(antes.height, titulo().height, 1f)
+
+        pantalla.runOnUiThread { atras.onBackPressed() }
+        pantalla.waitUntilDoesNotExist(hasText("Color de acento"), 5_000)
+        pantalla.onNodeWithText("Tema y colores").assertExists()
     }
 
     private fun archivarYSeguir(vararg cuentas: String) {

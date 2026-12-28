@@ -1,0 +1,38 @@
+-- Totales por mes y categoría. dia_maximo permite comparar un mes en curso con los anteriores a la misma fecha.
+porMesYCategoria:
+SELECT substr(m.fecha, 1, 7) AS mes, m.tipo, k.id AS categoria_id, coalesce(k.padre_id, k.id) AS raiz_id,
+  sum(m.monto_centavos) AS total
+FROM movimientos m
+JOIN categorias k ON k.id = m.categoria_id
+JOIN cuentas c ON c.id = m.cuenta_id
+WHERE m.fecha >= :desde AND m.fecha <= :hasta AND substr(m.fecha, 9, 2) <= :dia_maximo AND c.moneda = :moneda
+  AND (:etiqueta IS NULL OR m.etiqueta = :etiqueta)
+GROUP BY mes, m.tipo, k.id;
+
+porEtiqueta:
+SELECT m.etiqueta, m.tipo, sum(m.monto_centavos) AS total
+FROM movimientos m
+JOIN cuentas c ON c.id = m.cuenta_id
+WHERE m.fecha >= :desde AND m.fecha <= :hasta AND c.moneda = :moneda AND m.etiqueta IS NOT NULL
+  AND m.tipo IN ('GASTO', 'INGRESO')
+GROUP BY m.etiqueta, m.tipo;
+
+primeraFecha:
+SELECT min(fecha) AS fecha FROM movimientos;
+
+-- Cambio mensual del patrimonio: lo que entra y sale de las cuentas que cuentan para el total...
+cambioPorMes:
+SELECT substr(m.fecha, 1, 7) AS mes,
+  sum(CASE WHEN m.tipo IN ('INGRESO', 'AJUSTE') THEN m.monto_centavos ELSE -m.monto_centavos END) AS cambio
+FROM movimientos m
+JOIN cuentas c ON c.id = m.cuenta_id
+WHERE c.archivada = 0 AND c.incluir_en_total = 1 AND c.moneda = :moneda AND m.fecha <= :hasta
+GROUP BY mes;
+
+-- ...y las transferencias que reciben.
+recibidoPorMes:
+SELECT substr(m.fecha, 1, 7) AS mes, sum(m.monto_centavos) AS cambio
+FROM movimientos m
+JOIN cuentas c ON c.id = m.cuenta_destino_id
+WHERE c.archivada = 0 AND c.incluir_en_total = 1 AND c.moneda = :moneda AND m.fecha <= :hasta
+GROUP BY mes;

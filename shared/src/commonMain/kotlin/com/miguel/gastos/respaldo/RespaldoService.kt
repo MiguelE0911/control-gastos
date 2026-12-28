@@ -9,6 +9,7 @@ import com.miguel.gastos.model.Comportamiento
 import com.miguel.gastos.model.Cuenta
 import com.miguel.gastos.model.GrupoCuenta
 import com.miguel.gastos.model.Movimiento
+import com.miguel.gastos.model.Presupuesto
 import com.miguel.gastos.model.TipoCategoria
 import com.miguel.gastos.model.TipoMovimiento
 import com.miguel.gastos.service.ValidadorMovimiento
@@ -26,6 +27,7 @@ class RespaldoLeido internal constructor(
     internal val categorias: List<Categoria>,
     internal val movimientos: List<Movimiento>,
     internal val configuracion: Map<String, String>,
+    internal val presupuestos: List<Presupuesto> = emptyList(),
 ) {
     val numeroCuentas: Int get() = cuentas.size
     val numeroMovimientos: Int get() = movimientos.size
@@ -67,6 +69,9 @@ class RespaldoService(private val db: GastosDatabase) {
                     )
                 },
                 configuracion = db.configuracionQueries.listar().executeAsList().associate { it.clave to it.valor },
+                presupuestos = db.presupuestoQueries.listar().executeAsList().map {
+                    PresupuestoRespaldo(it.id, it.categoria_id, it.monto_centavos, it.desde_mes)
+                },
             )
         }
         return json.encodeToString(Respaldo.serializer(), respaldo)
@@ -120,6 +125,7 @@ class RespaldoService(private val db: GastosDatabase) {
     /** Reemplaza todos los datos por los del respaldo, en una sola transacción. */
     fun restaurar(respaldo: RespaldoLeido) = db.transaction {
         db.movimientoQueries.eliminarTodos()
+        db.presupuestoQueries.eliminarTodos()
         db.categoriaQueries.eliminarSubcategorias()
         db.categoriaQueries.eliminarTodas()
         db.cuentaQueries.eliminarTodas()
@@ -130,6 +136,7 @@ class RespaldoService(private val db: GastosDatabase) {
         respaldo.cuentas.forEach { db.insertarFila(it, it.id) }
         respaldo.categorias.sortedBy { it.padreId != null }.forEach { db.insertarFila(it, it.id) }
         respaldo.movimientos.forEach { db.insertarFila(it, it.id) }
+        respaldo.presupuestos.forEach { db.presupuestoQueries.insertar(it.id, it.categoriaId, it.montoCentavos, it.desdeMes) }
         respaldo.configuracion.forEach { (clave, valor) -> db.configuracionQueries.guardar(clave, valor) }
     }
 
@@ -207,7 +214,20 @@ class RespaldoService(private val db: GastosDatabase) {
         }
         sinRepetidos("Movimiento", movimientos) { it.id }
 
-        return RespaldoLeido(grupos, cuentas, categorias, movimientos, r.configuracion)
+        val presupuestos = r.presupuestos.mapIndexed { i, p ->
+            val categoria = p.categoriaId?.let(categoriaPorId::get)
+            exigir(
+                p.categoriaId == null || categoria?.tipo == TipoCategoria.GASTO && categoria.padreId == null,
+                "Presupuesto", i, "la categoría ${p.categoriaId} no es válida.",
+            )
+            exigir(p.montoCentavos >= 0, "Presupuesto", i, "el monto no es válido.")
+            analizar("Presupuesto", i, "mes inválido '${p.desdeMes}'.") { LocalDate.parse("${p.desdeMes}-01") }
+            Presupuesto(p.categoriaId, p.montoCentavos, p.desdeMes, p.id)
+        }
+        sinRepetidos("Presupuesto", presupuestos) { it.id }
+        sinRepetidos("Presupuesto", presupuestos) { it.categoriaId to it.desdeMes }
+
+        return RespaldoLeido(grupos, cuentas, categorias, movimientos, r.configuracion, presupuestos)
     }
 
     // ---------------------------------------------------------------- Auxiliares

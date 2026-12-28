@@ -1,0 +1,9 @@
+-- Esquema 1 -> 2: presupuestos (Fase 3).
+CREATE TABLE presupuestos (
+  id INTEGER NOT NULL PRIMARY KEY,
+  categoria_id INTEGER REFERENCES categorias(id),
+  monto_centavos INTEGER NOT NULL,
+  desde_mes TEXT NOT NULL
+);
+
+CREATE INDEX presupuestos_categoria ON presupuestos(categoria_id, desde_mes);

@@ -11,6 +11,8 @@ internal data class Respaldo(
     val categorias: List<CategoriaRespaldo>,
     val movimientos: List<MovimientoRespaldo>,
     val configuracion: Map<String, String>,
+    /** Los respaldos anteriores a la Fase 3 no lo traen. */
+    val presupuestos: List<PresupuestoRespaldo> = emptyList(),
 ) {
     companion object {
         const val VERSION_ACTUAL = 2
@@ -64,6 +66,14 @@ internal data class MovimientoRespaldo(
     val nota: String? = null,
     val descripcion: String? = null,
     val etiqueta: String? = null,
+)
+
+@Serializable
+internal data class PresupuestoRespaldo(
+    val id: Long,
+    val categoriaId: Long? = null,
+    val montoCentavos: Long,
+    val desdeMes: String,
 )
 
 /** El archivo no es un respaldo válido. El mensaje indica el registro con el error. */

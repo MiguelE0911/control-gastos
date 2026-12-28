@@ -39,6 +39,7 @@ fun fabricaViewModels(datos: Datos, respaldo: RespaldoAutomatico) = viewModelFac
     initializer { AjustesViewModel(datos, respaldo) }
     initializer { ImportarViewModel(datos) }
     initializer { BuscarViewModel(datos) }
+    initializer { EstadisticasViewModel(datos) }
 }
 
 sealed interface EstadoInicio {
