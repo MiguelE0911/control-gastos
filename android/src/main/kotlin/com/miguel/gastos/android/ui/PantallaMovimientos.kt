@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ fun PantallaMovimientos(
     viewModel: MovimientosViewModel,
     barra: @Composable () -> Unit,
     onNuevo: (LocalDate?) -> Unit,
+    onBuscar: () -> Unit,
     onAbrir: (Movimiento) -> Unit,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -70,6 +72,9 @@ fun PantallaMovimientos(
         "Movimientos", viewModel,
         barraInferior = barra,
         agregar = "Agregar movimiento" to { onNuevo(dia) },
+        acciones = {
+            IconButton(onClick = onBuscar) { Icon(Icons.Filled.Search, contentDescription = "Buscar movimientos") }
+        },
     ) { margen ->
         Column(Modifier.fillMaxSize().padding(margen)) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,6 +135,7 @@ fun ListaPorDia(
     vacio: String,
     totales: Map<LocalDate, Totales> = emptyMap(),
     moneda: String = "",
+    tituloDia: (LocalDate) -> String = Fechas::dia,
     fila: @Composable (Movimiento) -> Unit,
 ) {
     if (movimientos.isEmpty()) {
@@ -147,7 +153,7 @@ fun ListaPorDia(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(Fechas.dia(fecha), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text(tituloDia(fecha), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                     totales[fecha]?.let {
                         if (it.ingresos > 0) Importe(it.ingresos, moneda, TipoMovimiento.INGRESO)
                         if (it.gastos > 0) Importe(-it.gastos, moneda, TipoMovimiento.GASTO)

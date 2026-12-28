@@ -40,12 +40,22 @@ fun PantallaAjustes(
     barra: @Composable () -> Unit,
     onCategorias: () -> Unit,
     onRespaldo: () -> Unit,
+    onImportar: () -> Unit,
     onApariencia: () -> Unit,
+    onSeguridad: () -> Unit,
 ) = Pantalla("Ajustes", viewModel, barraInferior = barra) { margen ->
+    val respaldo by viewModel.respaldo.collectAsStateWithLifecycle()
+    val avisoRespaldo = when {
+        respaldo.error != null -> "El respaldo automático falló"
+        respaldo.antiguo(System.currentTimeMillis()) -> "No tienes un respaldo reciente"
+        else -> "Guardar y restaurar tus datos"
+    }
     Column(Modifier.fillMaxSize().padding(margen).verticalScroll(rememberScrollState())) {
         Entrada("Categorías", "Crear, ordenar, archivar y fusionar", onCategorias)
-        Entrada("Respaldo", "Guardar y restaurar tus datos", onRespaldo)
+        Entrada("Respaldo", avisoRespaldo, onRespaldo)
+        Entrada("Importar desde Money Manager", "Traer tu historial desde un archivo .xlsx", onImportar)
         Entrada("Tema y colores", "Claro, oscuro y color de acento", onApariencia)
+        Entrada("Seguridad", "Contraseña, huella o rostro para abrir la app", onSeguridad)
     }
 }
 

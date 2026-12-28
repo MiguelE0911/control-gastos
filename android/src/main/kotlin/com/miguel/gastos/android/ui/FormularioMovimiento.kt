@@ -28,10 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.miguel.gastos.android.Datos
+import com.miguel.gastos.android.R
 import com.miguel.gastos.android.viewmodel.FormularioMovimientoViewModel
 import com.miguel.gastos.model.Movimiento
 import com.miguel.gastos.model.TipoCategoria
@@ -53,6 +56,7 @@ fun FormularioMovimiento(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val foco = LocalFocusManager.current
 
     var cargado by rememberSaveable { mutableStateOf(id == 0L) }
     var tipo by rememberSaveable { mutableStateOf(TipoMovimiento.GASTO) }
@@ -67,6 +71,7 @@ fun FormularioMovimiento(
     var etiqueta by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var creandoCategoria by rememberSaveable { mutableStateOf(false) }
+    var calculando by rememberSaveable { mutableStateOf(false) }
     var confirmarBorrado by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(id) {
@@ -162,6 +167,11 @@ fun FormularioMovimiento(
                 label = { Text("Monto") },
                 isError = error != null,
                 supportingText = error?.let { texto -> { Text(texto) } },
+                trailingIcon = {
+                    IconButton(onClick = { foco.clearFocus(); calculando = true }) {
+                        Icon(painterResource(R.drawable.ic_calculadora), contentDescription = "Abrir calculadora")
+                    }
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
@@ -219,6 +229,13 @@ fun FormularioMovimiento(
         }
     }
 
+    if (calculando) {
+        PantallaCalculadora(
+            inicial = monto,
+            onResultado = { monto = Dinero.aTexto(it); error = null; calculando = false },
+            onCerrar = { calculando = false },
+        )
+    }
     if (creandoCategoria) {
         DialogoCategoria(
             categoria = null,

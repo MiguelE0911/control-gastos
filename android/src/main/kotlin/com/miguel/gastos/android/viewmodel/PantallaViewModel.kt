@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miguel.gastos.android.Datos
 import com.miguel.gastos.data.BaseDatos
+import com.miguel.gastos.importacion.ImportacionException
 import com.miguel.gastos.model.ReglaException
 import com.miguel.gastos.respaldo.FormatoRespaldoException
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,8 @@ abstract class PantallaViewModel(protected val datos: Datos) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ReglaException) {
+                avisar(e.message.orEmpty())
+            } catch (e: ImportacionException) {
                 avisar(e.message.orEmpty())
             } catch (e: FormatoRespaldoException) {
                 avisar(e.message.orEmpty())

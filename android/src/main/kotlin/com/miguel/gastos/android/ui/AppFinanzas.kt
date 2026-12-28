@@ -47,12 +47,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.miguel.gastos.android.Datos
+import com.miguel.gastos.android.respaldo.RespaldoAutomatico
+import com.miguel.gastos.android.seguridad.Bloqueo
 import com.miguel.gastos.android.ui.theme.GastosTheme
 import com.miguel.gastos.android.viewmodel.AjustesViewModel
 import com.miguel.gastos.android.viewmodel.EstadoInicio
 import com.miguel.gastos.android.viewmodel.InicioViewModel
 import com.miguel.gastos.android.viewmodel.PantallaViewModel
 import com.miguel.gastos.android.viewmodel.fabricaViewModels
+import com.miguel.gastos.model.Movimiento
 import com.miguel.gastos.model.TipoMovimiento
 
 private enum class Pestana(val ruta: String, val titulo: String, val icono: ImageVector) {
@@ -66,22 +69,27 @@ private const val EDITAR_CUENTA = "editar-cuenta"
 private const val DETALLE_CUENTA = "cuenta"
 private const val CATEGORIAS = "categorias"
 private const val RESPALDO = "respaldo"
+private const val IMPORTAR = "importar"
+private const val BUSCAR = "buscar"
+private const val SEGURIDAD = "seguridad"
 private const val APARIENCIA = "apariencia"
 
 /** Raíz de la app. En las rutas con id, el 0 indica un registro nuevo. */
 @Composable
-fun AppFinanzas(datos: Datos) {
-    val fabrica = remember(datos) { fabricaViewModels(datos) }
+fun AppFinanzas(datos: Datos, respaldo: RespaldoAutomatico, bloqueo: Bloqueo) {
+    val fabrica = remember(datos, respaldo) { fabricaViewModels(datos, respaldo) }
     val inicio: InicioViewModel = viewModel(factory = fabrica)
     val ajustes: AjustesViewModel = viewModel(factory = fabrica)
     val estado by inicio.estado.collectAsStateWithLifecycle()
     val apariencia by ajustes.apariencia.collectAsStateWithLifecycle()
 
     GastosTheme(apariencia.tema, apariencia.acento) {
-        when (val e = estado) {
-            EstadoInicio.Cargando -> Centrado { CircularProgressIndicator() }
-            is EstadoInicio.Error -> Centrado { Text(e.mensaje, textAlign = TextAlign.Center) }
-            else -> Navegacion(datos, fabrica, ajustes, sinCuentas = e == EstadoInicio.Vacio)
+        ConBloqueo(bloqueo) {
+            when (val e = estado) {
+                EstadoInicio.Cargando -> Centrado { CircularProgressIndicator() }
+                is EstadoInicio.Error -> Centrado { Text(e.mensaje, textAlign = TextAlign.Center) }
+                else -> Navegacion(datos, fabrica, ajustes, bloqueo, sinCuentas = e == EstadoInicio.Vacio)
+            }
         }
     }
 }
@@ -91,6 +99,7 @@ private fun Navegacion(
     datos: Datos,
     fabrica: ViewModelProvider.Factory,
     ajustes: AjustesViewModel,
+    bloqueo: Bloqueo,
     sinCuentas: Boolean,
 ) {
     val nav = rememberNavController()
@@ -99,6 +108,10 @@ private fun Navegacion(
     fun volver(entrada: NavBackStackEntry) {
         if (nav.currentBackStackEntry == entrada) nav.popBackStack()
     }
+
+    /** Un ajuste no tiene formulario; se gestiona desde su cuenta. */
+    fun abrir(m: Movimiento) =
+        nav.navigate(if (m.tipo == TipoMovimiento.AJUSTE) "$DETALLE_CUENTA/${m.cuentaId}" else "$MOVIMIENTO/${m.id}")
 
     @Composable
     fun Barra(actual: Pestana) = BarraPestanas(actual) { destino ->
@@ -117,17 +130,15 @@ private fun Navegacion(
                 Bienvenida(
                     onCrearCuenta = { nav.navigate("$EDITAR_CUENTA/0") },
                     onRestaurar = { nav.navigate(RESPALDO) },
+                    onImportar = { nav.navigate(IMPORTAR) },
                 )
             } else {
                 PantallaMovimientos(
                     viewModel(factory = fabrica),
                     barra = { Barra(Pestana.MOVIMIENTOS) },
                     onNuevo = { fecha -> nav.navigate("$MOVIMIENTO/0" + fecha?.let { "?fecha=$it" }.orEmpty()) },
-                    onAbrir = { m ->
-                        nav.navigate(
-                            if (m.tipo == TipoMovimiento.AJUSTE) "$DETALLE_CUENTA/${m.cuentaId}" else "$MOVIMIENTO/${m.id}"
-                        )
-                    },
+                    onBuscar = { nav.navigate(BUSCAR) },
+                    onAbrir = ::abrir,
                 )
             }
         }
@@ -145,7 +156,9 @@ private fun Navegacion(
                 barra = { Barra(Pestana.AJUSTES) },
                 onCategorias = { nav.navigate(CATEGORIAS) },
                 onRespaldo = { nav.navigate(RESPALDO) },
+                onImportar = { nav.navigate(IMPORTAR) },
                 onApariencia = { nav.navigate(APARIENCIA) },
+                onSeguridad = { nav.navigate(SEGURIDAD) },
             )
         }
         composable(
@@ -174,6 +187,9 @@ private fun Navegacion(
         }
         composable(CATEGORIAS) { entrada -> PantallaCategorias(viewModel(factory = fabrica)) { volver(entrada) } }
         composable(RESPALDO) { entrada -> PantallaRespaldo(viewModel(factory = fabrica)) { volver(entrada) } }
+        composable(IMPORTAR) { entrada -> PantallaImportar(viewModel(factory = fabrica)) { volver(entrada) } }
+        composable(BUSCAR) { entrada -> PantallaBuscar(viewModel(factory = fabrica), ::abrir) { volver(entrada) } }
+        composable(SEGURIDAD) { entrada -> PantallaSeguridad(ajustes, bloqueo) { volver(entrada) } }
         composable(APARIENCIA) { entrada -> PantallaApariencia(ajustes) { volver(entrada) } }
     }
 }
@@ -193,13 +209,14 @@ private fun BarraPestanas(actual: Pestana, onElegir: (Pestana) -> Unit) {
 }
 
 @Composable
-private fun Bienvenida(onCrearCuenta: () -> Unit, onRestaurar: () -> Unit) = Centrado {
+private fun Bienvenida(onCrearCuenta: () -> Unit, onRestaurar: () -> Unit, onImportar: () -> Unit) = Centrado {
     Text("Tus finanzas, desde cero", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
     Text(
         "Crea una cuenta, como tu banco o tu efectivo, para empezar a registrar movimientos.",
         textAlign = TextAlign.Center,
     )
     Button(onClick = onCrearCuenta) { Text("Crear mi primera cuenta") }
+    TextButton(onClick = onImportar) { Text("Importar desde Money Manager") }
     TextButton(onClick = onRestaurar) { Text("Restaurar un respaldo") }
 }
 

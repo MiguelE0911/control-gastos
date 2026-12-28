@@ -29,6 +29,10 @@ kotlin {
     }
 
     sourceSets {
+        // Código idéntico para JVM y Android que usa clases de Java (lector de .xlsx).
+        jvmMain { kotlin.srcDir("src/jvmComun/kotlin") }
+        androidMain { kotlin.srcDir("src/jvmComun/kotlin") }
+
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)

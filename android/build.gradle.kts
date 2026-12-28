@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+}
+
+// Ruta y contraseñas de la clave definitiva (archivo local, ignorado por git). Sin él, el release queda sin firmar.
+val claveFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use(::load)
 }
 
 android {
@@ -15,12 +23,24 @@ android {
         versionName = "1.0"
     }
 
+    if (!claveFirma.isEmpty) {
+        signingConfigs.create("definitiva") {
+            storeFile = file(claveFirma.getProperty("archivo"))
+            storePassword = claveFirma.getProperty("contrasena")
+            keyAlias = claveFirma.getProperty("alias")
+            keyPassword = claveFirma.getProperty("contrasena")
+        }
+        buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("definitiva") }
+    }
+
     buildFeatures {
         compose = true
     }
 
     // Con el Kotlin integrado de AGP 9, `kotlin.compilerOptions.jvmTarget`
     // toma por defecto el valor de `targetCompatibility`.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -40,6 +60,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -49,6 +72,13 @@ dependencies {
     implementation(libs.compose.material.icons.core)
 
     debugImplementation(libs.compose.ui.tooling)
+
+    // Tests de interfaz con Robolectric, sin emulador.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     // Las pruebas de la capa compartida viven en :shared (commonTest/jvmTest).
 }

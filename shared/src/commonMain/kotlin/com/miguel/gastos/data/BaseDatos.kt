@@ -3,7 +3,9 @@ package com.miguel.gastos.data
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import com.miguel.gastos.db.GastosDatabase
+import com.miguel.gastos.importacion.ImportadorMoneyManager
 import com.miguel.gastos.respaldo.RespaldoService
+import com.miguel.gastos.service.BuscadorMovimientos
 import com.miguel.gastos.service.ResumenService
 import com.miguel.gastos.service.SaldoService
 
@@ -30,6 +32,8 @@ class BaseDatos(private val driver: SqlDriver) {
     val saldos = SaldoService(db)
     val resumen = ResumenService(db)
     val respaldo = RespaldoService(db)
+    val buscador = BuscadorMovimientos(db)
+    val importador = ImportadorMoneyManager(db)
 
     /**
      * Ejecuta [copiar] con el archivo de la BD completo y sin escrituras en curso: antes vuelca el WAL y

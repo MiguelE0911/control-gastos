@@ -1,9 +1,12 @@
 package com.miguel.gastos.android.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miguel.gastos.android.Datos
+import com.miguel.gastos.android.respaldo.Frecuencia
+import com.miguel.gastos.android.respaldo.RespaldoAutomatico
 import com.miguel.gastos.android.ui.Fechas
 import com.miguel.gastos.data.VersionBaseDatosException
 import com.miguel.gastos.model.Categoria
@@ -25,15 +28,17 @@ import kotlinx.datetime.LocalDate
 import java.io.InputStream
 import java.io.OutputStream
 
-fun fabricaViewModels(datos: Datos) = viewModelFactory {
+fun fabricaViewModels(datos: Datos, respaldo: RespaldoAutomatico) = viewModelFactory {
     initializer { InicioViewModel(datos) }
     initializer { MovimientosViewModel(datos) }
     initializer { CuentasViewModel(datos) }
     initializer { CategoriasViewModel(datos) }
     initializer { FormularioMovimientoViewModel(datos) }
-    initializer { RespaldoViewModel(datos) }
+    initializer { RespaldoViewModel(datos, respaldo) }
     initializer { DetalleCuentaViewModel(datos, checkNotNull(createSavedStateHandle()["id"])) }
-    initializer { AjustesViewModel(datos) }
+    initializer { AjustesViewModel(datos, respaldo) }
+    initializer { ImportarViewModel(datos) }
+    initializer { BuscarViewModel(datos) }
 }
 
 sealed interface EstadoInicio {
@@ -149,7 +154,9 @@ class DetalleCuentaViewModel(datos: Datos, private val cuentaId: Long) : Pantall
 
 data class Apariencia(val tema: Tema = Tema.SISTEMA, val acento: Int? = null)
 
-class AjustesViewModel(datos: Datos) : PantallaViewModel(datos) {
+class AjustesViewModel(datos: Datos, automatico: RespaldoAutomatico) : PantallaViewModel(datos) {
+    val respaldo = automatico.estado
+
     private val _apariencia = MutableStateFlow(Apariencia())
     val apariencia = _apariencia.asStateFlow()
 
@@ -238,7 +245,9 @@ class FormularioMovimientoViewModel(datos: Datos) : PantallaViewModel(datos) {
         escribir({ _: Unit -> alTerminar() }) { movimientos.eliminar(id) }
 }
 
-class RespaldoViewModel(datos: Datos) : PantallaViewModel(datos) {
+class RespaldoViewModel(datos: Datos, private val automatico: RespaldoAutomatico) : PantallaViewModel(datos) {
+    val estado = automatico.estado
+
     private val _pendiente = MutableStateFlow<RespaldoLeido?>(null)
 
     /** Respaldo ya validado que espera la confirmación del usuario. */
@@ -251,7 +260,7 @@ class RespaldoViewModel(datos: Datos) : PantallaViewModel(datos) {
         intentar { _hayCopiaPrevia.value = datos.ultimaCopiaPrevia() != null }
     }
 
-    fun exportarJson(abrir: () -> OutputStream?) = exportar(abrir) { salida ->
+    fun exportarJson(abrir: () -> OutputStream?) = exportar(abrir, esRespaldo = true) { salida ->
         datos.leer { salida.write(respaldo.exportarJson().toByteArray()) }
     }
 
@@ -260,7 +269,22 @@ class RespaldoViewModel(datos: Datos) : PantallaViewModel(datos) {
         datos.leer { salida.write(("\uFEFF" + respaldo.exportarCsv()).toByteArray()) }
     }
 
-    fun exportarBaseDatos(abrir: () -> OutputStream?) = exportar(abrir) { datos.copiarBaseDatos(it) }
+    fun exportarBaseDatos(abrir: () -> OutputStream?) =
+        exportar(abrir, esRespaldo = true) { datos.copiarBaseDatos(it) }
+
+    fun elegirFrecuencia(frecuencia: Frecuencia) = intentar { automatico.elegirFrecuencia(frecuencia) }
+
+    /** Guarda la carpeta y, si se indica, activa la [frecuencia] que estaba esperando por ella. */
+    fun elegirCarpeta(uri: Uri, frecuencia: Frecuencia?) = intentar {
+        automatico.elegirCarpeta(uri)
+        if (frecuencia != null) automatico.elegirFrecuencia(frecuencia)
+    }
+
+    fun elegirCopias(copias: Int) = automatico.elegirCopias(copias)
+
+    fun respaldarAhora() = intentar {
+        if (automatico.respaldar()) avisar("Respaldo guardado en la carpeta.")
+    }
 
     fun leer(abrir: () -> InputStream?) = intentar {
         _pendiente.value = datos.leer {
@@ -289,9 +313,14 @@ class RespaldoViewModel(datos: Datos) : PantallaViewModel(datos) {
         }
     }
 
-    private fun exportar(abrir: () -> OutputStream?, escribir: suspend (OutputStream) -> Unit) = intentar {
+    private fun exportar(
+        abrir: () -> OutputStream?,
+        esRespaldo: Boolean = false,
+        escribir: suspend (OutputStream) -> Unit,
+    ) = intentar {
         val salida = datos.leer { checkNotNull(abrir()) { "no se pudo abrir el archivo." } }
         salida.use { escribir(it) }
+        if (esRespaldo) automatico.registrarManual()
         avisar("Archivo guardado.")
     }
 }

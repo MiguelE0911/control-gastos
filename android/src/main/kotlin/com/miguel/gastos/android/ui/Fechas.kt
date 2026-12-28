@@ -4,7 +4,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /** Fecha y hora del dispositivo. La lógica compartida las recibe como parámetro. */
 object Fechas {
@@ -28,6 +31,10 @@ object Fechas {
 
     fun formatear(fecha: LocalDate): String =
         "%02d/%02d/%04d".format(fecha.day, fecha.month.number, fecha.year)
+
+    /** Fecha y hora a partir de milisegundos, por ejemplo `28/12/2026 16:05`. */
+    fun momento(milisegundos: Long): String =
+        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT).format(Date(milisegundos))
 
     /** Por ejemplo, `Lunes 28`. */
     fun dia(fecha: LocalDate): String = "${DIAS[fecha.dayOfWeek.isoDayNumber - 1]} ${fecha.day}"

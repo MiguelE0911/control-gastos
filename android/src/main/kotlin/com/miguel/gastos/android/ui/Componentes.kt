@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,15 +59,29 @@ fun <T> Selector(
     }
 }
 
-/** Botón de tres puntos con acciones. */
+/**
+ * Botón de tres puntos con acciones. La acción elegida se ejecuta cuando el menú ya se cerró del todo: algunas quitan
+ * la fila que lo contiene o abren un diálogo, y no deben coincidir con la ventana del menú.
+ */
 @Composable
 fun MenuAcciones(descripcion: String, acciones: List<Pair<String, () -> Unit>>) {
     var abierto by remember { mutableStateOf(false) }
+    var elegida by remember { mutableStateOf<(() -> Unit)?>(null) }
     Box {
         IconButton(onClick = { abierto = true }) { Icon(Icons.Filled.MoreVert, contentDescription = descripcion) }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            DisposableEffect(Unit) {
+                onDispose {
+                    elegida?.invoke()
+                    elegida = null
+                }
+            }
             acciones.forEach { (titulo, ejecutar) ->
-                DropdownMenuItem(text = { Text(titulo) }, onClick = { abierto = false; ejecutar() })
+                DropdownMenuItem(
+                    text = { Text(titulo) },
+                    // Solo cuenta el primer toque; el menú sigue visible un instante mientras se cierra.
+                    onClick = { if (abierto) { abierto = false; elegida = ejecutar } },
+                )
             }
         }
     }
