@@ -80,6 +80,7 @@ data class EstadoMovimientos(
     val porDia: Map<LocalDate, Totales> = emptyMap(),
     val gastosPorCategoria: Map<Long, Long> = emptyMap(),
     val ingresosPorCategoria: Map<Long, Long> = emptyMap(),
+    val cargado: Boolean = false,
     val cuentas: Map<Long, Cuenta> = emptyMap(),
     val categorias: Map<Long, Categoria> = emptyMap(),
 )
@@ -102,6 +103,7 @@ class MovimientosViewModel(datos: Datos) : PantallaViewModel(datos) {
                         porDia = resumen.porDia(p, moneda),
                         gastosPorCategoria = resumen.porCategoria(p, TipoCategoria.GASTO, moneda),
                         ingresosPorCategoria = resumen.porCategoria(p, TipoCategoria.INGRESO, moneda),
+                        cargado = true,
                         cuentas = cuentas.listarTodas().associateBy { it.id },
                         categorias = categorias.listarTodas().associateBy { it.id },
                     )

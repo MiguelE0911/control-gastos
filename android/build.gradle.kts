@@ -33,6 +33,20 @@ android {
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("definitiva") }
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Optimizada como la definitiva pero con la firma de depuración: es la que se instala para probar.
+        create("prueba") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+
     buildFeatures {
         compose = true
     }

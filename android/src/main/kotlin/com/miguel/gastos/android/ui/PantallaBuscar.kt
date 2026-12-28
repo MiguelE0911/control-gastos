@@ -1,6 +1,7 @@
 package com.miguel.gastos.android.ui
 
 import android.app.DatePickerDialog
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +57,9 @@ fun PantallaBuscar(viewModel: BuscarViewModel, onAbrir: (Movimiento) -> Unit, on
                         }
                     },
                 )
-                if (verFiltros) Filtros(filtro, estado, viewModel::filtrar)
+                AnimatedVisibility(verFiltros) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Filtros(filtro, estado, viewModel::filtrar) }
+                }
                 Row {
                     TextButton({ verFiltros = !verFiltros }) { Text(if (verFiltros) "Ocultar filtros" else "Más filtros") }
                     if (!filtro.vacio) TextButton({ viewModel.filtrar { FiltroMovimientos() } }) { Text("Limpiar") }

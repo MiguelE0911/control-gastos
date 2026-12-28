@@ -37,13 +37,12 @@ import com.miguel.gastos.model.Tema
 @Composable
 fun PantallaAjustes(
     viewModel: AjustesViewModel,
-    barra: @Composable () -> Unit,
     onCategorias: () -> Unit,
     onRespaldo: () -> Unit,
     onImportar: () -> Unit,
     onApariencia: () -> Unit,
     onSeguridad: () -> Unit,
-) = Pantalla("Ajustes", viewModel, barraInferior = barra) { margen ->
+) = Pantalla("Ajustes", viewModel) { margen ->
     val respaldo by viewModel.respaldo.collectAsStateWithLifecycle()
     val avisoRespaldo = when {
         respaldo.error != null -> "El respaldo automático falló"

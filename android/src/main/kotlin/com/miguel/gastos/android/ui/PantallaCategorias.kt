@@ -76,6 +76,7 @@ fun PantallaCategorias(viewModel: CategoriasViewModel, onVolver: () -> Unit) {
                 items(filas, key = { it.id }) { c ->
                     ListItem(
                         modifier = Modifier
+                            .animateItem()
                             .clickable { enEdicion = c }
                             .padding(start = if (c.padreId == null) 0.dp else 24.dp),
                         headlineContent = { Text(listOfNotNull(c.emoji, c.nombre).joinToString(" ")) },

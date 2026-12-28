@@ -1,10 +1,15 @@
 package com.miguel.gastos.android.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -13,24 +18,29 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,7 +50,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,12 +67,13 @@ import com.miguel.gastos.android.viewmodel.fabricaViewModels
 import com.miguel.gastos.model.Movimiento
 import com.miguel.gastos.model.TipoMovimiento
 
-private enum class Pestana(val ruta: String, val titulo: String, val icono: ImageVector) {
-    MOVIMIENTOS("movimientos", "Movimientos", Icons.AutoMirrored.Filled.List),
-    CUENTAS("cuentas", "Cuentas", Icons.Filled.AccountBox),
-    AJUSTES("ajustes", "Ajustes", Icons.Filled.Settings),
+private enum class Pestana(val titulo: String, val icono: ImageVector) {
+    MOVIMIENTOS("Movimientos", Icons.AutoMirrored.Filled.List),
+    CUENTAS("Cuentas", Icons.Filled.AccountBox),
+    AJUSTES("Ajustes", Icons.Filled.Settings),
 }
 
+private const val INICIO = "inicio"
 private const val MOVIMIENTO = "movimiento"
 private const val EDITAR_CUENTA = "editar-cuenta"
 private const val DETALLE_CUENTA = "cuenta"
@@ -86,7 +96,8 @@ fun AppFinanzas(datos: Datos, respaldo: RespaldoAutomatico, bloqueo: Bloqueo) {
     GastosTheme(apariencia.tema, apariencia.acento) {
         ConBloqueo(bloqueo) {
             when (val e = estado) {
-                EstadoInicio.Cargando -> Centrado { CircularProgressIndicator() }
+                // Dura un instante: un indicador solo parpadearía.
+                EstadoInicio.Cargando -> Surface(Modifier.fillMaxSize()) {}
                 is EstadoInicio.Error -> Centrado { Text(e.mensaje, textAlign = TextAlign.Center) }
                 else -> Navegacion(datos, fabrica, ajustes, bloqueo, sinCuentas = e == EstadoInicio.Vacio)
             }
@@ -113,53 +124,49 @@ private fun Navegacion(
     fun abrir(m: Movimiento) =
         nav.navigate(if (m.tipo == TipoMovimiento.AJUSTE) "$DETALLE_CUENTA/${m.cuentaId}" else "$MOVIMIENTO/${m.id}")
 
-    @Composable
-    fun Barra(actual: Pestana) = BarraPestanas(actual) { destino ->
-        nav.navigate(destino.ruta) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
     val conId = listOf(navArgument("id") { type = NavType.LongType })
 
-    NavHost(nav, startDestination = Pestana.MOVIMIENTOS.ruta) {
-        composable(Pestana.MOVIMIENTOS.ruta) {
+    NavHost(
+        nav,
+        startDestination = INICIO,
+        enterTransition = { Animaciones.entrar },
+        exitTransition = { Animaciones.quedarDebajo },
+        popEnterTransition = { Animaciones.reaparecer },
+        popExitTransition = { Animaciones.salir },
+    ) {
+        composable(INICIO) {
             if (sinCuentas) {
                 Bienvenida(
                     onCrearCuenta = { nav.navigate("$EDITAR_CUENTA/0") },
                     onRestaurar = { nav.navigate(RESPALDO) },
                     onImportar = { nav.navigate(IMPORTAR) },
                 )
-            } else {
-                PantallaMovimientos(
-                    viewModel(factory = fabrica),
-                    barra = { Barra(Pestana.MOVIMIENTOS) },
-                    onNuevo = { fecha -> nav.navigate("$MOVIMIENTO/0" + fecha?.let { "?fecha=$it" }.orEmpty()) },
-                    onBuscar = { nav.navigate(BUSCAR) },
-                    onAbrir = ::abrir,
-                )
+                return@composable
             }
-        }
-        composable(Pestana.CUENTAS.ruta) {
-            PantallaCuentas(
-                viewModel(factory = fabrica),
-                barra = { Barra(Pestana.CUENTAS) },
-                onNueva = { nav.navigate("$EDITAR_CUENTA/0") },
-                onAbrir = { id -> nav.navigate("$DETALLE_CUENTA/$id") },
-            )
-        }
-        composable(Pestana.AJUSTES.ruta) {
-            PantallaAjustes(
-                ajustes,
-                barra = { Barra(Pestana.AJUSTES) },
-                onCategorias = { nav.navigate(CATEGORIAS) },
-                onRespaldo = { nav.navigate(RESPALDO) },
-                onImportar = { nav.navigate(IMPORTAR) },
-                onApariencia = { nav.navigate(APARIENCIA) },
-                onSeguridad = { nav.navigate(SEGURIDAD) },
-            )
+            // Las pestañas comparten una sola pantalla, así la barra inferior no se mueve al cambiar entre ellas.
+            Pestanas { pestana ->
+                when (pestana) {
+                    Pestana.MOVIMIENTOS -> PantallaMovimientos(
+                        viewModel(factory = fabrica),
+                        onNuevo = { fecha -> nav.navigate("$MOVIMIENTO/0" + fecha?.let { "?fecha=$it" }.orEmpty()) },
+                        onBuscar = { nav.navigate(BUSCAR) },
+                        onAbrir = ::abrir,
+                    )
+                    Pestana.CUENTAS -> PantallaCuentas(
+                        viewModel(factory = fabrica),
+                        onNueva = { nav.navigate("$EDITAR_CUENTA/0") },
+                        onAbrir = { id -> nav.navigate("$DETALLE_CUENTA/$id") },
+                    )
+                    Pestana.AJUSTES -> PantallaAjustes(
+                        ajustes,
+                        onCategorias = { nav.navigate(CATEGORIAS) },
+                        onRespaldo = { nav.navigate(RESPALDO) },
+                        onImportar = { nav.navigate(IMPORTAR) },
+                        onApariencia = { nav.navigate(APARIENCIA) },
+                        onSeguridad = { nav.navigate(SEGURIDAD) },
+                    )
+                }
+            }
         }
         composable(
             "$MOVIMIENTO/{id}?fecha={fecha}",
@@ -194,16 +201,30 @@ private fun Navegacion(
     }
 }
 
+/** Barra inferior fija y, encima, la pestaña elegida. Atrás vuelve a la primera antes de salir de la app. */
 @Composable
-private fun BarraPestanas(actual: Pestana, onElegir: (Pestana) -> Unit) {
-    NavigationBar {
-        Pestana.entries.forEach {
-            NavigationBarItem(
-                selected = it == actual,
-                onClick = { onElegir(it) },
-                icon = { Icon(it.icono, contentDescription = null) },
-                label = { Text(it.titulo, maxLines = 1) },
-            )
+private fun Pestanas(contenido: @Composable (Pestana) -> Unit) {
+    var actual by rememberSaveable { mutableStateOf(Pestana.MOVIMIENTOS) }
+    val estados = rememberSaveableStateHolder()
+    BackHandler(enabled = actual != Pestana.MOVIMIENTOS) { actual = Pestana.MOVIMIENTOS }
+
+    Column(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            actual,
+            // La barra ya ocupa el espacio de la navegación del sistema.
+            Modifier.weight(1f).consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)),
+            transitionSpec = { Animaciones.cambiarVista },
+            label = "pestaña",
+        ) { pestana -> estados.SaveableStateProvider(pestana.name) { contenido(pestana) } }
+        NavigationBar {
+            Pestana.entries.forEach {
+                NavigationBarItem(
+                    selected = it == actual,
+                    onClick = { actual = it },
+                    icon = { Icon(it.icono, contentDescription = null) },
+                    label = { Text(it.titulo, maxLines = 1) },
+                )
+            }
         }
     }
 }
@@ -239,7 +260,6 @@ fun Pantalla(
     titulo: String,
     viewModel: PantallaViewModel,
     onVolver: (() -> Unit)? = null,
-    barraInferior: @Composable () -> Unit = {},
     agregar: Pair<String, () -> Unit>? = null,
     acciones: @Composable () -> Unit = {},
     contenido: @Composable (PaddingValues) -> Unit,
@@ -266,7 +286,6 @@ fun Pantalla(
                 actions = { acciones() },
             )
         },
-        bottomBar = barraInferior,
         snackbarHost = { SnackbarHost(avisos) },
         floatingActionButton = {
             agregar?.let { (descripcion, ejecutar) ->

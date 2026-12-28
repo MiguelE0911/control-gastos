@@ -1,5 +1,6 @@
 package com.miguel.gastos.android.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +58,6 @@ private enum class Vista(val titulo: String) { DIARIO("Diario"), CALENDARIO("Cal
 @Composable
 fun PantallaMovimientos(
     viewModel: MovimientosViewModel,
-    barra: @Composable () -> Unit,
     onNuevo: (LocalDate?) -> Unit,
     onBuscar: () -> Unit,
     onAbrir: (Movimiento) -> Unit,
@@ -70,7 +71,6 @@ fun PantallaMovimientos(
 
     Pantalla(
         "Movimientos", viewModel,
-        barraInferior = barra,
         agregar = "Agregar movimiento" to { onNuevo(dia) },
         acciones = {
             IconButton(onClick = onBuscar) { Icon(Icons.Filled.Search, contentDescription = "Buscar movimientos") }
@@ -87,21 +87,28 @@ fun PantallaMovimientos(
                 Total("Balance", estado.totales.balance, estado.moneda, Modifier.weight(1f))
             }
             HorizontalDivider()
-            when (vista) {
-                Vista.DIARIO -> ListaPorDia(
-                    estado.movimientos, "No hay movimientos en este mes.", estado.porDia, estado.moneda,
-                ) { FilaMovimiento(it, estado.cuentas, estado.categorias) { onAbrir(it) } }
+            // Sin datos leídos todavía no se afirma que el mes esté vacío.
+            if (estado.cargado) AnimatedContent(
+                vista, transitionSpec = { Animaciones.cambiarVista }, label = "vista",
+            ) { elegida ->
+                Column(Modifier.fillMaxSize()) {
+                    when (elegida) {
+                        Vista.DIARIO -> ListaPorDia(
+                            estado.movimientos, "No hay movimientos en este mes.", estado.porDia, estado.moneda,
+                        ) { FilaMovimiento(it, estado.cuentas, estado.categorias) { onAbrir(it) } }
 
-                Vista.CALENDARIO -> {
-                    Calendario(estado, dia) { diaTexto = if (it == dia) null else it.toString() }
-                    ListaPorDia(
-                        estado.movimientos.filter { it.fecha == dia },
-                        if (dia == null) "Toca un día para ver sus movimientos." else "No hay movimientos en este día.",
-                        estado.porDia, estado.moneda,
-                    ) { FilaMovimiento(it, estado.cuentas, estado.categorias) { onAbrir(it) } }
+                        Vista.CALENDARIO -> {
+                            Calendario(estado, dia) { diaTexto = if (it == dia) null else it.toString() }
+                            ListaPorDia(
+                                estado.movimientos.filter { it.fecha == dia },
+                                if (dia == null) "Toca un día para ver sus movimientos." else "No hay movimientos en este día.",
+                                estado.porDia, estado.moneda,
+                            ) { FilaMovimiento(it, estado.cuentas, estado.categorias) { onAbrir(it) } }
+                        }
+
+                        Vista.RESUMEN -> ResumenMensual(estado)
+                    }
                 }
-
-                Vista.RESUMEN -> ResumenMensual(estado)
             }
         }
     }
@@ -142,7 +149,7 @@ fun ListaPorDia(
         Text(vacio, Modifier.padding(16.dp))
         return
     }
-    val porDia = movimientos.groupBy { it.fecha }
+    val porDia = remember(movimientos) { movimientos.groupBy { it.fecha } }
     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
         porDia.forEach { (fecha, delDia) ->
             stickyHeader(key = fecha.toString(), contentType = "dia") {

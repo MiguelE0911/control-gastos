@@ -1,5 +1,6 @@
 package com.miguel.gastos.android.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,6 @@ import com.miguel.gastos.util.Dinero
 @Composable
 fun PantallaCuentas(
     viewModel: CuentasViewModel,
-    barra: @Composable () -> Unit,
     onNueva: () -> Unit,
     onAbrir: (Long) -> Unit,
 ) {
@@ -55,7 +55,6 @@ fun PantallaCuentas(
 
     Pantalla(
         "Cuentas", viewModel,
-        barraInferior = barra,
         agregar = "Agregar cuenta" to onNueva,
         acciones = {
             MenuAcciones(
@@ -81,7 +80,7 @@ fun PantallaCuentas(
                 val cuentas = estado.cuentas.filter { it.grupoId == grupo.id && (verArchivadas || !it.archivada) }
                 item(key = "grupo-${grupo.id}") {
                     FilaGrupo(
-                        grupo, estado,
+                        grupo, estado, Modifier.animateItem(),
                         acciones = buildList {
                             add("Renombrar" to { grupoEnEdicion = grupo })
                             addAll(
@@ -103,7 +102,7 @@ fun PantallaCuentas(
                 }
                 items(cuentas, key = { it.id }) { cuenta ->
                     ListItem(
-                        modifier = Modifier.clickable { onAbrir(cuenta.id) },
+                        modifier = Modifier.animateItem().clickable { onAbrir(cuenta.id) },
                         headlineContent = { Text(cuenta.nombre) },
                         supportingContent = detalleDe(cuenta)?.let { { Text(it) } },
                         trailingContent = {
@@ -152,12 +151,17 @@ fun PantallaCuentas(
 }
 
 @Composable
-private fun FilaGrupo(grupo: GrupoCuenta, estado: EstadoCuentas, acciones: List<Pair<String, () -> Unit>>) {
+private fun FilaGrupo(
+    grupo: GrupoCuenta,
+    estado: EstadoCuentas,
+    modifier: Modifier,
+    acciones: List<Pair<String, () -> Unit>>,
+) {
     val totales = estado.cuentas
         .filter { it.grupoId == grupo.id && !it.archivada && it.incluirEnTotal }
         .groupBy { it.moneda }
         .map { (moneda, cuentas) -> Dinero.formatear(cuentas.sumOf { estado.saldos[it.id] ?: 0 }, moneda) }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             grupo.nombre + if (grupo.archivado) " (archivado)" else "",
             Modifier.weight(1f),
@@ -257,7 +261,7 @@ fun FormularioCuenta(id: Long, viewModel: CuentasViewModel, onVolver: () -> Unit
                 singleLine = true,
             )
             Opcion("Es una tarjeta de crédito", esTarjeta) { esTarjeta = it }
-            if (esTarjeta) {
+            AnimatedVisibility(esTarjeta) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val numerico = KeyboardOptions(keyboardType = KeyboardType.Number)
                     OutlinedTextField(
