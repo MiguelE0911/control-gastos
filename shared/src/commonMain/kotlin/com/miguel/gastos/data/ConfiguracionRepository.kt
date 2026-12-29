@@ -17,9 +17,12 @@ class ConfiguracionRepository(db: GastosDatabase) {
         get() = Tema.entries.find { it.name == obtener(TEMA) } ?: Tema.SISTEMA
         set(valor) = guardar(TEMA, valor.name)
 
-    /** Tono del color de acento (0 a 359), o `null` para usar los colores del sistema. */
+    /** Tono del color de acento (0 a 359), o `null` para usar los colores del sistema. Sin elegir, el de la marca. */
     var acento: Int?
-        get() = obtener(COLOR_ACENTO)?.toIntOrNull()?.takeIf { it in 0..359 }
+        get() = when (val valor = obtener(COLOR_ACENTO)) {
+            ACENTO_DINAMICO -> null
+            else -> valor?.toIntOrNull()?.takeIf { it in 0..359 } ?: ACENTO_POR_DEFECTO
+        }
         set(valor) = guardar(COLOR_ACENTO, valor?.toString() ?: ACENTO_DINAMICO)
 
     fun obtener(clave: String): String? = consultas.obtener(clave).executeAsOneOrNull()
@@ -30,10 +33,13 @@ class ConfiguracionRepository(db: GastosDatabase) {
 
     fun listarTodas(): Map<String, String> = consultas.listar().executeAsList().associate { it.clave to it.valor }
 
-    private companion object {
-        const val TEMA = "tema"
-        const val COLOR_ACENTO = "color_acento"
-        const val ACENTO_DINAMICO = "dinamico"
-        const val MONEDA_POR_DEFECTO = "moneda_por_defecto"
+    companion object {
+        /** Verde azulado del logo. */
+        const val ACENTO_POR_DEFECTO = 175
+
+        private const val TEMA = "tema"
+        private const val COLOR_ACENTO = "color_acento"
+        private const val ACENTO_DINAMICO = "dinamico"
+        private const val MONEDA_POR_DEFECTO = "moneda_por_defecto"
     }
 }

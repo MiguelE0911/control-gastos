@@ -80,12 +80,14 @@ class RepositoriosTest {
     @Test
     fun recuerdaElTema() {
         assertEquals(Tema.SISTEMA, bd.configuracion.tema)
-        assertNull(bd.configuracion.acento)
+        assertEquals(ConfiguracionRepository.ACENTO_POR_DEFECTO, bd.configuracion.acento)
         bd.configuracion.tema = Tema.OSCURO
         bd.configuracion.acento = 210
         assertEquals(Tema.OSCURO to 210, bd.configuracion.tema to bd.configuracion.acento)
         bd.configuracion.acento = null
         assertNull(bd.configuracion.acento)
+        bd.configuracion.guardar("color_acento", "999")
+        assertEquals(ConfiguracionRepository.ACENTO_POR_DEFECTO, bd.configuracion.acento)
     }
 
     @Test

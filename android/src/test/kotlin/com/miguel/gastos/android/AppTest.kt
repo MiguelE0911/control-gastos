@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /** Recorridos de la app completa con BD real, en la JVM. */
 @OptIn(ExperimentalTestApi::class)
@@ -245,6 +246,25 @@ class AppTest {
         tocar("Menú")
         pantalla.waitUntilAtLeastOneExists(hasText("Editar repetición"), 5_000)
         pantalla.waitUntilAtLeastOneExists(hasText("Próxima fecha", substring = true), 5_000)
+    }
+
+    @Test
+    fun sobreLaAppAbreSusEnlaces() {
+        abrir("Banco")
+        tocar("Ajustes")
+        pantalla.waitUntilAtLeastOneExists(hasText("Sobre la app"), 5_000)
+        pantalla.onNodeWithText("Sobre la app").performScrollTo().performClick()
+        pantalla.waitUntilAtLeastOneExists(hasText("Hecho por Miguel Aparicio"), 5_000)
+        pantalla.onNodeWithText("Versión 1.0").assertExists()
+        for ((titulo, enlace) in listOf(
+            "Portafolio" to "https://portfolio-miguel-aparicio.vercel.app/",
+            "Código fuente" to "https://github.com/MiguelE0911/vuelto",
+            "Licencia MIT" to "https://github.com/MiguelE0911/vuelto/blob/main/LICENSE",
+        )) {
+            pantalla.onNodeWithText(titulo).performScrollTo().performClick()
+            pantalla.waitForIdle()
+            assertEquals(enlace, shadowOf(pantalla.activity).nextStartedActivity.dataString)
+        }
     }
 
     private fun archivarYSeguir(vararg cuentas: String) {

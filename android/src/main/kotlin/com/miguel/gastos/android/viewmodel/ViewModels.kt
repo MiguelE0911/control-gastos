@@ -8,6 +8,7 @@ import com.miguel.gastos.android.Datos
 import com.miguel.gastos.android.respaldo.Frecuencia
 import com.miguel.gastos.android.respaldo.RespaldoAutomatico
 import com.miguel.gastos.android.ui.Fechas
+import com.miguel.gastos.data.ConfiguracionRepository
 import com.miguel.gastos.data.VersionBaseDatosException
 import com.miguel.gastos.model.Categoria
 import com.miguel.gastos.model.Cuenta
@@ -162,10 +163,12 @@ class DetalleCuentaViewModel(datos: Datos, private val cuentaId: Long) : Pantall
     }) { movimientos.ajustarSaldo(cuentaId, saldoReal, Fechas.hoy(), Fechas.ahora()) }
 }
 
-data class Apariencia(val tema: Tema = Tema.SISTEMA, val acento: Int? = null)
+data class Apariencia(val tema: Tema = Tema.SISTEMA, val acento: Int? = ConfiguracionRepository.ACENTO_POR_DEFECTO)
 
 class AjustesViewModel(datos: Datos, automatico: RespaldoAutomatico) : PantallaViewModel(datos) {
     val respaldo = automatico.estado
+
+    fun avisarSinNavegador() = avisar("No hay ninguna app para abrir enlaces.")
 
     private val _apariencia = MutableStateFlow(Apariencia())
     val apariencia = _apariencia.asStateFlow()

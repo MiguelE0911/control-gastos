@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono para Android 7, que no admite iconos adaptables. Misma figura que ic_logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="@color/marca_fondo"
+        android:pathData="M36,0 A36,36 0 1,1 36,72 A36,36 0 1,1 36,0 Z" />
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <path
+            android:pathData="M30.04,62.72 A25.5,25.5 0 1,0 40.49,32.37"
+            android:strokeWidth="4.5"
+            android:strokeColor="@color/marca_figura"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/marca_figura"
+            android:pathData="M43.40,37.04 L37.57,27.71 L32.01,37.67 Z"
+            android:strokeWidth="2"
+            android:strokeColor="@color/marca_figura"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="@color/marca_figura"
+            android:fillType="evenOdd"
+            android:pathData="M54,37 A17,17 0 1,1 54,71 A17,17 0 1,1 54,37 Z M44.2,46 L51,64.3 L57,64.3 L63.8,46 L58.1,46 L54,58.2 L49.9,46 Z" />
+    </group>
+</vector>

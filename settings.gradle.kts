@@ -1,4 +1,4 @@
-rootProject.name = "control-gastos"
+rootProject.name = "vuelto"
 
 pluginManagement {
     repositories {

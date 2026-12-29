@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.miguel.gastos.android.R
 import com.miguel.gastos.android.seguridad.Biometria
 import com.miguel.gastos.android.seguridad.Bloqueo
 import com.miguel.gastos.android.seguridad.Intento
@@ -112,7 +117,13 @@ private fun PantallaBloqueo(bloqueo: Bloqueo) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Text("Control de Gastos", style = MaterialTheme.typography.headlineSmall)
+            Icon(
+                painterResource(R.drawable.ic_logo),
+                contentDescription = null,
+                Modifier.size(144.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
             CampoContrasena("Contraseña", texto, { texto = it; error = null }, error, ::entrar)
             Button(::entrar, Modifier.fillMaxWidth(), enabled = texto.isNotEmpty() && !comprobando) { Text("Entrar") }
             if (conBiometria) OutlinedButton(::pedirBiometria, Modifier.fillMaxWidth()) { Text("Usar huella o rostro") }

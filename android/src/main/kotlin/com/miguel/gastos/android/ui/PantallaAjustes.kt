@@ -44,6 +44,7 @@ fun PantallaAjustes(
     onImportar: () -> Unit,
     onApariencia: () -> Unit,
     onSeguridad: () -> Unit,
+    onSobre: () -> Unit,
 ) = Pantalla("Ajustes", viewModel) { margen ->
     val respaldo by viewModel.respaldo.collectAsStateWithLifecycle()
     val avisoRespaldo = when {
@@ -59,6 +60,7 @@ fun PantallaAjustes(
         Entrada("Importar desde otra app", "Traer tu historial desde un archivo .xlsx", onImportar)
         Entrada("Tema y colores", "Claro, oscuro y color de acento", onApariencia)
         Entrada("Seguridad", "Contraseña, huella o rostro para abrir la app", onSeguridad)
+        Entrada("Sobre la app", "Versión, autor y código fuente", onSobre)
     }
 }
 
@@ -70,8 +72,8 @@ private fun Entrada(titulo: String, detalle: String, onAbrir: () -> Unit) = List
 )
 
 private val ACENTOS = listOf(
-    TONO_POR_DEFECTO to "Azul", 250 to "Índigo", 285 to "Violeta", 330 to "Rosa", 0 to "Rojo", 25 to "Naranja",
-    140 to "Verde", 175 to "Turquesa",
+    TONO_POR_DEFECTO to "Turquesa", 210 to "Azul", 250 to "Índigo", 285 to "Violeta", 330 to "Rosa", 0 to "Rojo",
+    25 to "Naranja", 140 to "Verde",
 )
 
 @Composable

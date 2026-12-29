@@ -1,4 +1,4 @@
-# Control de Gastos
+# Vuelto
 
 App personal de finanzas para **Android**: gastos, ingresos, transferencias y ajustes en cuentas propias, con
 categorías y subcategorías. La lógica vive en un módulo **Kotlin Multiplatform** y los datos en un único archivo
@@ -17,7 +17,7 @@ La app arranca vacía: cuentas, grupos y categorías los crea el usuario.
 ## Estructura
 
 ```
-control-gastos/
+vuelto/
 ├── shared/           # Dominio, base de datos, reglas, cálculos y respaldo
 │   └── src/
 │       ├── commonMain/   # Código común y esquema SQLDelight
@@ -40,3 +40,7 @@ Requiere JDK 21 y el SDK de Android (`platforms/android-37.0`, `build-tools/37.0
 ./gradlew :android:assembleDebug    # APK en android/build/outputs/apk/debug/
 ./gradlew build                     # todo, incluidos lint y release
 ```
+
+## Licencia
+
+[MIT](LICENSE). Hecho por [Miguel Aparicio](https://portfolio-miguel-aparicio.vercel.app/).

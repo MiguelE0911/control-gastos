@@ -15,13 +15,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.miguel.gastos.data.ConfiguracionRepository
 import com.miguel.gastos.model.Tema
 
 /** Los colores del sistema requieren Android 12. */
 val hayColorDinamico = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-/** Tono usado cuando el teléfono no ofrece colores del sistema. */
-const val TONO_POR_DEFECTO = 210
+/** Tono de la marca. También se usa cuando el teléfono no ofrece colores del sistema. */
+const val TONO_POR_DEFECTO = ConfiguracionRepository.ACENTO_POR_DEFECTO
 
 /** Tema Material 3. Con [acento] `null` usa los colores del sistema si existen. */
 @Composable

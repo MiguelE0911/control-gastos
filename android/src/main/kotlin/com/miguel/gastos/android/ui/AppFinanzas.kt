@@ -91,6 +91,7 @@ private const val IMPORTAR = "importar"
 private const val BUSCAR = "buscar"
 private const val SEGURIDAD = "seguridad"
 private const val APARIENCIA = "apariencia"
+private const val SOBRE = "sobre"
 
 /** Raíz de la app. En las rutas con id, el 0 indica un registro nuevo. */
 @Composable
@@ -177,6 +178,7 @@ private fun Navegacion(
                         onImportar = { nav.navigate(IMPORTAR) },
                         onApariencia = { nav.navigate(APARIENCIA) },
                         onSeguridad = { nav.navigate(SEGURIDAD) },
+                        onSobre = { nav.navigate(SOBRE) },
                     )
                 }
             }
@@ -221,6 +223,7 @@ private fun Navegacion(
         composable(BUSCAR) { entrada -> PantallaBuscar(viewModel(factory = fabrica), ::abrir) { volver(entrada) } }
         composable(SEGURIDAD) { entrada -> PantallaSeguridad(ajustes, bloqueo) { volver(entrada) } }
         composable(APARIENCIA) { entrada -> PantallaApariencia(ajustes) { volver(entrada) } }
+        composable(SOBRE) { entrada -> PantallaSobre(ajustes) { volver(entrada) } }
     }
 }
 
