@@ -6,6 +6,13 @@ categorías y subcategorías. La lógica vive en un módulo **Kotlin Multiplatfo
 
 La app arranca vacía: cuentas, grupos y categorías los crea el usuario.
 
+## Descarga
+
+**[Descargar el APK](https://github.com/MiguelE0911/vuelto/releases/latest/download/vuelto.apk)** (Android 7.0 o
+posterior). Al instalarlo, Android puede pedir permiso para instalar apps de origen desconocido.
+
+Todas las versiones están en [Releases](https://github.com/MiguelE0911/vuelto/releases).
+
 ## Tecnologías
 
 - **Kotlin Multiplatform** (`:shared`, targets JVM y Android)
